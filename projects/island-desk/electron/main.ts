@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { translateText } from "../shared/translation.js";
 import { app, BrowserWindow, desktopCapturer, Menu, Tray, nativeImage, ipcMain, screen, globalShortcut, dialog, Notification, shell, powerMonitor, clipboard, type IpcMainInvokeEvent } from "electron";
 import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, copyFileSync, statSync } from "node:fs";
@@ -12,7 +13,7 @@ import { fetchWeather } from "./weather.js";
 import { startMedia, stopMedia, mediaCommand, media } from "./media.js";
 import { spotlight, resetOverlays, prepareOverlays } from "./dim.js";
 import { getBattery, getBrightness, setBrightness, getNightLight, setNightLight } from "./system.js";
-import type { ContentPatch, DesktopEvent, PhoneFeed, PhoneItem, Weather } from "../shared/bridge.js";
+import type { CaptureKind, ContentPatch, DesktopEvent, PhoneFeed, PhoneItem, Weather } from "../shared/bridge.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const testing = Boolean(process.env.ISLAND_DESK_TEST_DIR);
@@ -60,14 +61,16 @@ function position() {
   window.setBounds({ x, y, width, height: Math.min(820, area.y + area.height - y) });
   window.setAlwaysOnTop(store.settings.alwaysOnTop, floatingLevel);
 }
+let captureReturn: "expanded" | "compact" | "hidden" | undefined;
 let hideFade: ReturnType<typeof setInterval> | undefined;let hiding=false;let restoringTop=false;
 function hideIsland(){
- if(hideFade)return;hiding=true;dimWanted=false;dimShown=false;spotlight(false,[],store.settings.reducedMotion);
+ if(hideFade)return;captureReturn=undefined;hiding=true;dimWanted=false;dimShown=false;spotlight(false,[],store.settings.reducedMotion);
  if(store.settings.reducedMotion){window.hide();trayMenu();return;}
  const start=Date.now();hideFade=setInterval(()=>{if(window.isDestroyed()){clearInterval(hideFade);hideFade=undefined;return;}const progress=Math.min(1,(Date.now()-start)/180);window.setOpacity(1-progress*progress);if(progress===1){clearInterval(hideFade);hideFade=undefined;window.hide();window.setOpacity(1);trayMenu();}},16);
 }
 function setMode(next: Mode) {
   hiding=false;if(hideFade){clearInterval(hideFade);hideFade=undefined;}window.setOpacity(1);
+  if (next !== "expanded") captureReturn = undefined;
   mode = next; pendingCollapse = false;
   if (!window.isVisible()) window.showInactive();
   emit({ type: "mode", mode });
@@ -85,14 +88,24 @@ function registerShortcut(accelerator: string) {
   if (currentShortcut) globalShortcut.unregister(currentShortcut);
   currentShortcut = accelerator;
 }
-function quickCapture(kind: "note" | "task") {
+function quickCapture(kind: CaptureKind) {
+  captureReturn ??= !window.isVisible() ? "hidden" : mode === "expanded" ? "expanded" : "compact";
   window.setFocusable(true);
   setMode("expanded");
   emit({ type: "capture", kind });
 }
+function finishCapture() {
+  const target = captureReturn;
+  captureReturn = undefined;
+  if (!target || target === "expanded") return;
+  window.hide();
+  setMode("compact");
+  if (target === "hidden") window.hide();
+}
 function trayMenu() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Open Island Desk", click: () => { window.setFocusable(true); setMode("expanded"); } },
+    { label: "Quick capture", click: () => quickCapture("auto") },
     { label: "Quick note", click: () => quickCapture("note") },
     { label: "Quick task", click: () => quickCapture("task") },
     { label: window.isVisible() ? "Hide island" : "Show island", click: () => window.isVisible() ? hideIsland() : setMode("compact") },
@@ -127,6 +140,41 @@ function installIpc() {
     // Sticky placement is owned by the main process; keep it when the island sends a notes list.
     if (patch.notes) patch.notes = patch.notes.map(note => ({ ...note, sticky: store.notes.find(old => old.id === note.id)?.sticky ?? null }));
     store = validateStore({ ...store, ...patch }); save(); syncStickies(); if (patch.notes) emit({ type: "replace", snapshot: snapshot() });
+  });
+  handle("capture-save", (kind: CaptureKind, input: string) => {
+    if (!captureReturn || !["auto", "note", "task"].includes(kind) || typeof input !== "string" || input.length > 2000)
+      throw Error("Invalid quick capture.");
+    let text = input.trim();
+    if (kind === "auto") {
+      const prefix = /^(note|task)(?:\s+|$)/i.exec(text);
+      kind = prefix?.[1].toLowerCase() === "task" ? "task" : "note";
+      if (prefix) text = text.slice(prefix[0].length).trim();
+    }
+    let due = "";
+    if (kind === "task") {
+      const dateWord = /\s+(today|tomorrow)$/i.exec(text);
+      if (dateWord) {
+        const date = new Date();
+        if (dateWord[1].toLowerCase() === "tomorrow") date.setDate(date.getDate() + 1);
+        due = new Intl.DateTimeFormat("sv-SE", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+        text = text.slice(0, dateWord.index).trim();
+      }
+    }
+    if (!text) throw Error("Enter a note title or task.");
+    if (kind === "note" && text.length > 300) throw Error("Keep the note title to 300 characters.");
+    if (store[kind === "note" ? "notes" : "tasks"].length >= 10000) throw Error("Your list is full. Remove an item before adding another.");
+    const id = randomUUID(), now = Date.now(), previous = store;
+    store = kind === "note"
+      ? { ...store, notes: [{ id, title: text, body: "", pinned: false, checklist: false, updatedAt: now }, ...store.notes] }
+      : { ...store, tasks: [{ id, text, priority: "medium", due, reminderAt: "", notified: false, done: false, createdAt: now }, ...store.tasks] };
+    try { flush(); } catch {
+      store = previous;
+      save();
+      throw Error("Could not save the capture. Check disk space and try again.");
+    }
+    emit({ type: "replace", snapshot: snapshot() });
+    finishCapture();
+    return kind;
   });
   handle("note-patch", (id: string, patch: Record<string, unknown>) => {
     const note = store.notes.find(item => item.id === id); if (!note || !patch || typeof patch !== "object") throw Error("That note no longer exists.");
@@ -213,6 +261,7 @@ function installIpc() {
     void refreshDisplay(); return displayState;
   });
   handle("open-data", () => shell.openPath(dirname(dataFile)));
+  ipcMain.on("capture-cancel", event => { trust(event); finishCapture(); });
   ipcMain.on("mode", (event, next) => { trust(event); if (["compact", "preview", "expanded"].includes(next)) { if (next === "expanded") window.setFocusable(true); setMode(next); } });
   ipcMain.on("geometry", (event, value) => { trust(event); if (value && ["x", "y", "width", "height", "radius"].every(key => typeof value[key] === "number" && Number.isFinite(value[key]) && value[key] >= 0 && value[key] <= 5000)) rect = value; });
   ipcMain.on("hide", event => { trust(event); hideIsland(); });
@@ -336,7 +385,7 @@ else {
     const image = nativeImage.createFromDataURL("data:image/png;base64," + readFileSync(join(here, "../../dist/tray.png")).toString("base64"));
     tray = new Tray(image); tray.setToolTip("Island Desk · a little room for your day"); tray.on("click", toggle); trayMenu();
     try { registerShortcut(store.settings.globalShortcut); } catch (error) { setTimeout(() => emit({ type: "error", message: (error as Error).message + " Use the tray to open Settings." }), 1500); }
-    for (const [kind, accelerator] of [["note", "Control+Alt+N"], ["task", "Control+Alt+T"]] as const) {
+    for (const [kind, accelerator] of [["auto", "Control+Alt+Space"], ["note", "Control+Alt+N"], ["task", "Control+Alt+T"]] as const) {
       try { globalShortcut.register(accelerator, () => quickCapture(kind)); } catch { /* Quick capture is also available from the tray. */ }
     }
     screen.on("display-added", () => { resetOverlays(); position(); repositionStickies(); emit({ type: "replace", snapshot: snapshot() }); }); screen.on("display-removed", () => { resetOverlays(); position(); repositionStickies(); emit({ type: "replace", snapshot: snapshot() }); }); screen.on("display-metrics-changed", () => { resetOverlays(); position(); repositionStickies(); });

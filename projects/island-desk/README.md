@@ -27,6 +27,7 @@ This is a separately runnable migration preview, not yet a replacement for the e
 ## Using it
 
 - **Hover** the pill for a preview. **Click** it to open the workspace. Press **Esc** or click outside to collapse it.
+- **Quick capture:** press **Ctrl+Alt+Space** from any app, enter a note title or type `task Call Ahmad tomorrow`, then press Enter. Use `today` or `tomorrow` at the end of a task to set its due date. Press Esc to cancel. **Ctrl+Alt+N** and **Ctrl+Alt+T** open note and task capture directly. Quick capture is also in the tray menu.
 - Global shortcut: **Ctrl+Shift+Space** (you can change it in Settings). **Ctrl+1–7** switches tabs.
 - **Hover preview:** the time and date, up to 3 pending tasks (overdue ones in red), a screen brightness slider and a Night Light toggle.
 - **Sticky notes on the desktop:** drag a note card out of the island and drop it anywhere (or click the note icon in the editor). Drag its top bar to move it, drag an edge to resize, and press x to send it back into the island. Position and size are saved across restarts. If its monitor is unplugged, the note moves to a screen you still have.

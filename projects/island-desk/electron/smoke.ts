@@ -132,6 +132,12 @@ export async function runSmoke(window: BrowserWindow, state: State, setMode: (m:
   await wait(120);
   await submitCapture("Quick task");
   results.quickTaskSaved = state().store.tasks.some(task => task.text === "Quick task");
+  setMode("compact");
+  quickCapture("auto");
+  await wait(250);
+  await submitCapture("task Call Ahmad tomorrow");
+  results.globalCaptureSavesAndCollapses = state().mode === "compact" && state().store.tasks.some(task => task.text === "Call Ahmad" && /^\d{4}-\d{2}-\d{2}$/.test(task.due));
+  setMode("expanded");
   results.wallpaperContrast = await wallpaperContrast(window, setMode);
 
   await window.webContents.executeJavaScript("[...document.querySelectorAll(\"button\")].find(b => b.textContent.trim() === \"Calculator\").click()"); await wait(400);

@@ -90,17 +90,11 @@ export default function App() {
     setSaved(false); setStore(current => ({ ...current, ...patch }));
     void api.save(patch).catch(error => message(error.message));
   }
-  function saveCapture(kind: CaptureKind, text: string) {
-    const current = storeRef.current;
-    if (kind === "note") {
-      save({ notes: [{ id: uid(), title: text.slice(0, 300), body: "", pinned: false, checklist: false, updatedAt: Date.now() }, ...current.notes] });
-      setTab("notes");
-    } else {
-      save({ tasks: [{ id: uid(), text, priority: "medium", due: "", reminderAt: "", notified: false, done: false, createdAt: Date.now() }, ...current.tasks] });
-      setTab("tasks");
-    }
+  async function saveCapture(kind: CaptureKind, text: string) {
+    const savedKind = await api.saveCapture(kind, text);
     setCapture(null);
-    message(kind === "note" ? "Note added." : "Task added.");
+    if (kind !== "auto") setTab(savedKind === "note" ? "notes" : "tasks");
+    message(savedKind === "note" ? "Note added." : "Task added.");
   }
   async function changeSettings(patch: Partial<Settings>) {
     try { const settings = await api.settings(patch); setStore(current => ({ ...current, settings })); if(patch.workMinutes!==undefined||patch.breakMinutes!==undefined){celebrate();announce({kind:"timer",title:"Focus time updated",text:"Your next session is ready."});}return true; } catch (error) { message((error as Error).message); return false; }
@@ -119,7 +113,7 @@ export default function App() {
   useLayoutEffect(() => { if (content.current) content.current.scrollTop = 0; }, [tab]);
   const [toastShown, toastLeaving] = useLeaving(toast);
   return <main className={`canvas ${store.settings.reducedMotion ? "reduce-motion" : ""}`} style={{ "--scale": store.settings.scale } as CSSProperties}>
-    <div className={`island-wrap wrap-${mode}`}><i className="ear left" aria-hidden="true"/><i className="ear right" aria-hidden="true"/><section ref={island} className={`island ${mode} ${ok ? "ok-flash" : ""} ${focused ? "focus-reacting" : ""} ${media.active && media.playing ? "media-reacting" : ""} ${activity && mode === "compact" ? `live live-${activity.kind}` : ""}`} aria-label="Island Desk" onMouseEnter={() => { if (modeRef.current === "compact") hover.current = setTimeout(() => { if (modeRef.current === "compact") api?.mode("preview"); }, 180); }} onMouseLeave={() => { if (hover.current) clearTimeout(hover.current); }}>
+    <div className={`island-wrap wrap-${mode}`}><i className="ear left" aria-hidden="true"/><i className="ear right" aria-hidden="true"/><section ref={island} className={`island ${mode} ${capture ? "capturing" : ""} ${ok ? "ok-flash" : ""} ${focused ? "focus-reacting" : ""} ${media.active && media.playing ? "media-reacting" : ""} ${activity && mode === "compact" ? `live live-${activity.kind}` : ""}`} aria-label="Island Desk" onMouseEnter={() => { if (modeRef.current === "compact") hover.current = setTimeout(() => { if (modeRef.current === "compact") api?.mode("preview"); }, 180); }} onMouseLeave={() => { if (hover.current) clearTimeout(hover.current); }}>
       {activity && mode === "compact" && <button className="live-card" key={activity.title + activity.text} role="status" aria-live="polite" onClick={() => openActivity(activity)} title="Open">
         <span className="live-ring">{activity.icon ? <img src={activity.icon} alt=""/> : <Icon name={activity.kind === "music" ? "music" : activity.kind === "timer" ? "focus" : activity.kind === "reminder" ? "alarm" : activity.kind === "connected" ? "check" : "notes"} size={17}/>}</span>
         <span className="live-text"><b>{activity.title}</b><small>{activity.text}</small></span>
@@ -148,16 +142,26 @@ export default function App() {
         </>}<div className="settings-appearance" hidden={tab !== "settings"}><Atmosphere/></div>{tab === "settings" && snapshot && <WorkspaceDataSettings version={snapshot.version} message={message}/>}</div>
         <footer><span className={`save-status ${saved ? "" : "saving"}`}><span/>{tab === "translation" ? "Translation drafts are not saved" : saved ? "Saved on this device" : "Saving changes…"}</span><span>Less switching. More doing.<kbd>esc</kbd> to fold away</span></footer>
       </div>
-      {capture && mode === "expanded" && <QuickCapture key={capture} kind={capture} cancel={() => setCapture(null)} save={text => saveCapture(capture, text)} ready={ready}/>}
+      {capture && mode === "expanded" && <QuickCapture key={capture} kind={capture} cancel={() => { setCapture(null); api.cancelCapture(); }} save={text => saveCapture(capture, text)} ready={ready}/>}
       {toastShown && mode === "expanded" && <div className={`toast ${toastLeaving ? "leaving" : ""}`} role="status"><span>{toastShown}</span><button className="icon-btn" aria-label="Dismiss message" onClick={() => setToast("")}><Icon name="close" size={14}/></button></div>}
     </section></div>
   </main>;
 }
-function QuickCapture({ kind, cancel, save, ready }: { kind: CaptureKind; cancel: () => void; save: (text: string) => void; ready: boolean }) {
+function QuickCapture({ kind, cancel, save, ready }: { kind: CaptureKind; cancel: () => void; save: (text: string) => Promise<void>; ready: boolean }) {
   const [text, setText] = useState("");
-  const label = kind === "note" ? "Note title" : "Task";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const label = kind === "note" ? "Note title" : kind === "task" ? "Task" : "Note or task";
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!ready || busy || !text.trim()) return;
+    setBusy(true);
+    setError("");
+    try { await save(text); }
+    catch (error) { setError((error as Error).message); setBusy(false); }
+  }
   return <div className="capture-overlay" role="dialog" aria-modal="true" aria-labelledby="capture-title" onKeyDown={event => {
-    if (event.key === "Escape") { event.preventDefault(); cancel(); }
+    if (event.key === "Escape") { event.preventDefault(); if (!busy) cancel(); }
     if (event.key === "Tab") {
       const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("input, button:not(:disabled)"));
       const first = controls[0], last = controls.at(-1);
@@ -165,10 +169,12 @@ function QuickCapture({ kind, cancel, save, ready }: { kind: CaptureKind; cancel
       if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }
   }}>
-    <form className="capture-dialog" onSubmit={event => { event.preventDefault(); if (ready && text.trim()) save(text.trim()); }}>
-      <h2 id="capture-title">{kind === "note" ? "Quick note" : "Quick task"}</h2>
-      <label>{label}<input autoFocus value={text} onChange={event => setText(event.target.value)} maxLength={kind === "note" ? 300 : 2000}/></label>
-      <div><button type="button" className="text-btn" onClick={cancel}>Cancel</button><button className="primary" disabled={!ready || !text.trim()}>Add {kind}</button></div>
+    <form className="capture-dialog" onSubmit={submit}>
+      <h2 id="capture-title">{kind === "note" ? "Quick note" : kind === "task" ? "Quick task" : "Quick capture"}</h2>
+      <label>{label}<input autoFocus readOnly={busy} value={text} onChange={event => { setText(event.target.value); setError(""); }} maxLength={kind === "note" ? 300 : 2000} aria-describedby={kind === "auto" ? "capture-hint" : undefined}/></label>
+      {kind === "auto" && <p id="capture-hint">Try <code>task Call Ahmad tomorrow</code> or <code>note Meeting ideas</code>.</p>}
+      {error && <p role="alert">{error}</p>}
+      <div><button type="button" className="text-btn" onClick={cancel} disabled={busy}>Cancel</button><button className="primary" disabled={!ready || busy || !text.trim()}>{busy ? "Saving…" : "Save"}</button></div>
     </form>
   </div>;
 }
