@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'clay_theme.dart';
+
 import 'package:flutter/services.dart';
 
 import 'translation_service.dart';
@@ -69,7 +72,7 @@ class _TranslationPageState extends State<TranslationPage> {
     }
   }
 
-  Widget panel(bool result) => Card(
+  Widget panel(bool result) => ClayCard(
     margin: EdgeInsets.zero,
     child: Padding(
       padding: const EdgeInsets.all(18),
@@ -126,10 +129,7 @@ class _TranslationPageState extends State<TranslationPage> {
                             ? ''
                             : 'Ready to copy')
                       : '${source.text.length} / 3,000',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xffb0b1bc),
-                  ),
+                  style: const TextStyle(fontSize: 12, color: clayMuted),
                 ),
               ),
               if (result)
@@ -195,7 +195,7 @@ class _TranslationPageState extends State<TranslationPage> {
                 const SizedBox(height: 8),
                 const Text(
                   'Arabic ↔ English translation, a little closer to hand.',
-                  style: TextStyle(color: Color(0xffb0b1bc), height: 1.5),
+                  style: TextStyle(color: clayMuted, height: 1.5),
                 ),
                 const SizedBox(height: 20),
                 Row(
@@ -292,11 +292,7 @@ class _TranslationPageState extends State<TranslationPage> {
             const SizedBox(height: 16),
             const Text(
               'Text is sent to MyMemory only when you translate. Internet required; free daily limits apply. Translation drafts are not saved.',
-              style: TextStyle(
-                fontSize: 12,
-                color: Color(0xffb0b1bc),
-                height: 1.6,
-              ),
+              style: TextStyle(fontSize: 12, color: clayMuted, height: 1.6),
             ),
           ],
         ),

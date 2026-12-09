@@ -16,7 +16,7 @@ Set-Content "android\local.properties" ("sdk.dir=" + ($sdk -replace '\\', '\\'))
 
 node scripts/build-launcher-web.mjs
 if ($LASTEXITCODE) { throw "Web build failed." }
-npx cap sync android
+npx.cmd cap sync android
 if ($LASTEXITCODE) { throw "Capacitor sync failed." }
 
 Push-Location android

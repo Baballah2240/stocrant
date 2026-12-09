@@ -36,7 +36,7 @@ async function wallpaperContrast(window: BrowserWindow, setMode: (mode: Mode) =>
             const island = document.querySelector(".island");
             const { x, y, width, height } = island.getBoundingClientRect();
             const style = getComputedStyle(island);
-            const colors = [style.color, style.getPropertyValue("--island-muted")].map(value => {
+            const colors = [style.color, style.getPropertyValue("--muted")].map(value => {
               const context = document.createElement("canvas").getContext("2d");
               context.fillStyle = value.trim();
               context.fillRect(0, 0, 1, 1);
@@ -113,7 +113,12 @@ export async function runSmoke(window: BrowserWindow, state: State, setMode: (m:
   results.settingsStackWithoutOverflow = settingsLayout.narrow;
   results.settingsDataReachable = settingsLayout.dataReachable;
   await window.webContents.executeJavaScript("(()=>{const s=document.querySelector('.atmosphere select');s.value='light';s.dispatchEvent(new Event('change',{bubbles:true}));})()");await wait(200);
-  results.lightAppearance = await window.webContents.executeJavaScript("document.documentElement.dataset.appearance==='light'&&getComputedStyle(document.querySelector('.island')).color==='rgb(21, 32, 57)'");
+  results.lightAppearance = await window.webContents.executeJavaScript(`(() => {
+    const style = getComputedStyle(document.querySelector(".island"));
+    return document.documentElement.dataset.appearance === "light" &&
+      style.color === "rgb(42, 28, 61)" && style.backgroundImage.includes("gradient") &&
+      style.boxShadow.includes("inset");
+  })()`);
   if(process.env.ISLAND_DESK_QA_SCREENSHOT)writeFileSync(process.env.ISLAND_DESK_QA_SCREENSHOT,(await window.webContents.capturePage()).toPNG());
   await window.webContents.executeJavaScript("(()=>{const s=document.querySelector('.atmosphere select');s.value='dark';s.dispatchEvent(new Event('change',{bubbles:true}));})()");await wait(100);
 

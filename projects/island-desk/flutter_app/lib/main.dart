@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'clay_theme.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
@@ -18,7 +19,7 @@ Future<void> main() async {
   } catch (error) {
     runApp(
       MaterialApp(
-        theme: ThemeData.dark(),
+        theme: clayTheme,
         home: Scaffold(
           body: SafeArea(
             child: Padding(
@@ -102,63 +103,16 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    const mint = Color(0xffa6e1c5);
-    const glassEdge = Color(0x52b7d8ff);
-    const surface = Color(0xff182537);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Island Desk Flutter',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: mint,
-          brightness: Brightness.dark,
-          surface: surface,
-          onSurface: const Color(0xffedf2f7),
-          onSurfaceVariant: const Color(0xffbbc9da),
-          secondaryContainer: const Color(0xff354f69),
-          onSecondaryContainer: const Color(0xffedf2f7),
-          primary: mint,
-        ),
-        scaffoldBackgroundColor: Colors.transparent,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xcc263b53),
-          foregroundColor: Color(0xffedf2f7),
-        ),
-        navigationRailTheme: const NavigationRailThemeData(
-          backgroundColor: Color(0xcc182537),
-        ),
-        navigationDrawerTheme: const NavigationDrawerThemeData(
-          backgroundColor: surface,
-        ),
-        useMaterial3: true,
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: const Color(0xff202f43),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: glassEdge),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xffa5d3ff), width: 2),
-          ),
-        ),
-        cardTheme: CardThemeData(
-          color: surface,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            side: const BorderSide(color: glassEdge),
-            borderRadius: BorderRadius.circular(18),
-          ),
-        ),
-      ),
+      theme: clayTheme,
       builder: (context, child) => DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xff304963), Color(0xff132034), Color(0xff183038)],
+            colors: [Color(0xff544271), clayBase, Color(0xff3b5852)],
           ),
         ),
         child: child,
@@ -178,11 +132,16 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.blur_on_rounded, color: mint),
+                        const Icon(Icons.blur_on_rounded, color: clayMint),
                         const SizedBox(width: 12),
                         const Text('Island Desk'),
                         const Spacer(),
-                        Text(TimeOfDay.now().format(context)),
+                        Text(
+                          MaterialLocalizations.of(context).formatTimeOfDay(
+                            TimeOfDay.now(),
+                            alwaysUse24HourFormat: false,
+                          ),
+                        ),
                       ],
                     ),
                   ),

@@ -1,4 +1,5 @@
-:root{--text:#f2f2f5;--muted:#8a8a94;--mint:#bce8c8;--lavender:#bdb5e6;--card:#141417;--line:#24242a;--red:#ff8a7a;color-scheme:dark}
+@import url("../tokens.css");
+:root{--card:var(--clay-card);--line:var(--clay-edge);--red:var(--clay-danger)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body,#root{margin:0;min-height:100%;background:#000;color:var(--text)}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;font-size:15px;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
@@ -275,50 +276,6 @@ input[role=switch]{appearance:none;-webkit-appearance:none;width:52px;height:32p
 .pair-banner{position:fixed;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 18px;border-radius:22px;background:#111114;border:1px solid #2a2a30;box-shadow:0 12px 30px #000c;z-index:40;animation:rise .35s cubic-bezier(.22,1,.36,1)}
 .pair-banner span{display:grid}.pair-banner b{font-size:14px}.pair-banner small{font-size:12px;color:var(--muted)}
 .pulse-dot{width:10px;height:10px;border-radius:50%;background:var(--mint);animation:pair-pulse 1.4s ease-out infinite;flex:none}@keyframes pair-pulse{0%{box-shadow:0 0 0 0 #bce8c888}100%{box-shadow:0 0 0 12px #0000}}
-/* Shared by the browser companion and the Android launcher. */
-:root {
-  --muted: #bcc9da;
-  --card: #172536;
-  --line: #adcfff42;
-  --companion-glass: linear-gradient(155deg, #a6caff33, #89bde109 68%), #152438ed;
-  --companion-glint: inset 0 1px 0 #ecf6ff50, inset 0 -1px 0 #03091780;
-}
-html { background: #0a1221; }
-body, #root { background: transparent; }
-body {
-  background: radial-gradient(ellipse at 12% 0%, #29405e, transparent 58%),
-    radial-gradient(ellipse at 95% 48%, #203c42, transparent 55%),
-    #0a1221;
-  background-attachment: fixed;
-  line-height: 1.5;
-}
-.c-shell :is(.c-pill, .c-nav, .side-nav, .system-rail, .mini-player, .dock, .sheet, .pair-banner) {
-  background: var(--companion-glass);
-  border-color: var(--line);
-  box-shadow: var(--companion-glint), 0 8px 28px #050b1880;
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  backdrop-filter: blur(20px) saturate(150%);
-}
-.c-shell :is(.c-card, .glass, .calc-screen, .c-search, .next-alarm, .chip, .add-task) {
-  background: linear-gradient(150deg, #8bbcff18, transparent 65%), var(--card);
-  border-color: var(--line);
-  box-shadow: inset 0 1px 0 #e1f0ff23;
-}
-.c-shell :is(.c-nav, .side-nav, .seg) button.on {
-  background: #34506b;
-  color: var(--text);
-  box-shadow: inset 0 1px 0 #d0e5ff60;
-}
-.c-shell :is(.side-nav button:not(.on), .chip, .glass header, .glass.invite p, .note-top small, .note-text, .note-x, .story small, .drawer-section, .clock-date, .calc-expr, .calc-back) {
-  color: var(--muted);
-}
-.c-shell :is(.pad button, .round.small, .pair-card input, .seg) { background: #243950; }
-.c-shell :is(.pad .eq, .round.small.on) { background: var(--mint); color: #102517; }
-.c-shell :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
-.c-shell :is(button, a, input, textarea, select):focus-visible { outline: 2px solid #a5d3ff; outline-offset: 2px; }
-.c-shell .eyebrow { letter-spacing: .065em; font-size: 12px; }
-.c-shell .c-nav button { font-size: 12px; }
-
 @media (prefers-reduced-motion: reduce) {
   .c-shell *, .c-shell *::before, .c-shell *::after {
     animation-duration: .01ms !important;
@@ -344,3 +301,93 @@ body {
 .sync-status[data-status="offline"], .sync-status[data-status="unpaired"] { color: #ffcf9a; }
 .sync-status > span { color: #ffb4a8; }
 .launcher .home-modern, .launcher .calc-view { max-height: calc(100vh - 68px); }
+
+/* Molded surfaces for the launcher and phone companion. */
+html { background: var(--clay-base); }
+body, #root { background: transparent; }
+body {
+  background:
+    radial-gradient(ellipse at 0% 4%, #544271 0%, transparent 62%),
+    radial-gradient(ellipse at 100% 100%, #3b5852 0%, transparent 52%),
+    var(--clay-base);
+  background-attachment: fixed;
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+h2, h3 { font-family: var(--font-heading); font-weight: 750; }
+.c-shell :is(.c-pill, .c-nav, .side-nav, .system-rail, .mini-player, .dock, .sheet, .drawer-panel, .pair-banner, .c-toast) {
+  background: var(--clay-shell);
+  border-color: var(--clay-edge);
+  box-shadow: var(--clay-deep);
+  backdrop-filter: none;
+}
+.c-shell :is(.c-nav, .side-nav, .system-rail, .sheet, .drawer-panel) { border-width: 2px; }
+.c-shell :is(.drawer-panel, .sheet) { border-style: solid; }
+.c-shell .drawer-panel { border-radius: 0 26px 26px 0; }
+.c-shell :is(.c-card, .glass, .next-alarm, .chip, .calc-history button, .sync-status) {
+  background: var(--clay-card);
+  border-color: var(--clay-edge);
+  box-shadow: var(--clay-soft);
+}
+.c-shell :is(.glass.invite, .focus-chip, .launcher-link) { background: var(--clay-alt); }
+.c-shell :is(.calc-screen, .c-search, .add-task, .seg, .pair-card input,
+  .label-input, .time-pick, .title-input, .body-input, input[role="switch"]) {
+  background: var(--clay-well);
+  border: 1px solid var(--clay-edge);
+  border-radius: 16px;
+  box-shadow: var(--clay-recess);
+}
+.c-shell input[role="switch"] { border: 0; }
+.c-shell .c-search input { min-width: 0; }
+.c-shell :is(.title-input, .body-input) { padding-inline: 12px; }
+.c-shell .app-grid button { padding-block: 6px; border-radius: 16px; }
+.c-shell .app-grid button:hover { background: var(--clay-control); }
+.c-shell :is(.pad button, .round.small, .pill-btn.ghost-light, .pill-btn.ghost, .days button,
+  .switch-row select, .side-nav .apps-btn, .confirm button) {
+  background: var(--clay-control);
+  border: 1px solid var(--clay-edge);
+  box-shadow: var(--clay-soft);
+  color: var(--text);
+}
+.c-shell :is(.c-nav, .side-nav, .seg) button.on, .c-shell :is(.pad .op, .days button.on) {
+  background: var(--clay-selected);
+  color: var(--clay-ink);
+  box-shadow: var(--clay-candy);
+}
+.c-shell .c-nav button.on svg { color: inherit; }
+.c-shell :is(.pad .eq, .round:not(.ghost, .small), .round.small.on, .mp-controls .play,
+  .pill-btn:not(.ghost, .ghost-light), input[role="switch"]:checked) {
+  background: var(--clay-action);
+  color: var(--clay-mint-ink);
+  box-shadow: var(--clay-candy);
+}
+.c-shell :is(.pad .fn, .round.small.danger, .confirm button:first-of-type) { color: var(--red); }
+.c-shell .pad .eq { color: var(--clay-mint-ink); }
+.c-shell :is(.side-nav button:not(.on, .apps-btn), .chip, .glass header, .glass.invite p, .note-top small,
+  .note-text, .note-x, .story small, .drawer-section, .clock-date, .calc-expr, .calc-back) { color: var(--muted); }
+.c-shell .ring { background: conic-gradient(var(--mint) calc(var(--p) * 360deg), var(--clay-well) 0); box-shadow: var(--clay-deep); }
+.c-shell .ring::before { background: var(--clay-card); box-shadow: var(--clay-soft); }
+.c-shell .grabber, .c-shell .mc-seconds { background: var(--clay-well); }
+.c-shell .mc-time { color: var(--text); -webkit-text-fill-color: var(--text); font-weight: 650; }
+.c-shell .mc-min { color: var(--lavender); -webkit-text-fill-color: var(--lavender); font-weight: 600; }
+.c-shell .mc-period { color: var(--muted); -webkit-text-fill-color: var(--muted); }
+.c-shell .mc-chips { align-items: center; }
+.c-shell .wifi-chip svg { color: var(--mint); }
+.c-shell :is(button.c-card, button.glass, .chip, .pad button, .round, .pill-btn):active:not(:disabled) { box-shadow: var(--clay-recess); }
+.c-shell :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+.c-shell :is(button, a, input, textarea, select):focus-visible { outline: 2px solid var(--clay-focus); outline-offset: 2px; }
+.c-shell .eyebrow { letter-spacing: .065em; font-size: 12px; }
+
+@media (orientation: portrait) and (max-width: 520px) {
+  .launcher .home-modern {
+    height: auto;
+    max-height: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    overflow: visible;
+    gap: 12px;
+  }
+  .launcher .mc { padding: 8px 3px 0; }
+  .launcher .mc-time { font-size: 15vw; }
+  .launcher .feed { overflow: visible; mask-image: none; }
+}

@@ -1,5 +1,4 @@
 @import url('./tokens.css');
-/* Translation follows the existing charcoal/mint workspace. */
 .translation{display:grid;gap:14px;padding:2px 2px 18px}
 .translation .section-row{align-items:center}
 .translation-online{display:flex;align-items:center;gap:6px;color:var(--mint);font-size:11px;white-space:nowrap}
@@ -261,46 +260,21 @@ button:active:not(:disabled){transform:scale(.96)}
 
 .workspace .tabs button{padding-inline:8px;gap:5px}
 /* Island Desk: translucent, theme-aware studio surfaces. */
-:root{--music-energy:0;--island-surface:rgba(20,25,40,.82);--island-ink:#f2f5ff;--island-muted:#b8c2d8;--island-edge:rgba(211,225,255,.2);--island-field:rgba(255,255,255,.07)}
-:root[data-appearance=light]{color-scheme:light;--island-surface:rgba(244,248,255,.84);--island-ink:#152039;--island-muted:#46546d;--island-edge:rgba(255,255,255,.86);--island-field:rgba(29,51,91,.07);--text:#152039;--muted:#46546d}
-.island{background:var(--island-surface)!important;color:var(--island-ink);border:1px solid var(--island-edge);backdrop-filter:blur(32px) saturate(140%);box-shadow:0 18px 64px #0003,0 0 calc(12px + var(--music-energy)*70px) rgba(132,157,255,.3)}
-.island :is(input,textarea,select){background:var(--island-field);color:var(--island-ink);border-color:var(--island-edge)}
-:root[data-appearance=light] .island :is(.workspace,.topbar,.tab-panel,.settings-grid section,.note-card,.task-row,.preview-body){background:transparent;color:var(--island-ink)}
-:root[data-appearance=light] .island :is(h1,h2,h3,strong,b,button,label){color:var(--island-ink)}
-.atmosphere{margin:12px 24px;padding:22px;border-radius:24px;border:1px solid var(--island-edge);background:var(--island-field);max-height:50vh;overflow:auto}
-.atmosphere-heading span{font-size:11px;letter-spacing:.14em;color:var(--island-muted)}
+.atmosphere{margin:12px 24px;padding:22px;border-radius:24px;border:1px solid var(--clay-edge);background:var(--clay-well);max-height:50vh;overflow:auto}
+.atmosphere-heading span{font-size:11px;letter-spacing:.14em;color:var(--muted)}
 .atmosphere-heading h2{font-size:24px;margin:8px 0 18px}
 .atmosphere-controls{display:grid;grid-template-columns:1fr 1fr;gap:14px}.atmosphere label{display:grid;gap:8px;font-size:13px;margin-bottom:12px}.atmosphere select{min-height:44px;border-radius:12px;padding:8px;max-width:100%}.atmosphere input[type=file]{padding:12px;border-radius:12px;max-width:100%}.atmosphere audio{width:100%;margin:12px 0}
-.personal-clock{display:grid;justify-items:center;gap:8px;padding:18px}.personal-clock strong{font-size:54px;font-weight:650;letter-spacing:-.045em;font-variant-numeric:tabular-nums}.personal-clock.minimal strong{font-weight:300;letter-spacing:.05em}.personal-clock span{color:var(--island-muted);font-size:13px}.personal-clock svg{width:140px;height:140px;stroke:currentColor;fill:none;stroke-width:2}.personal-clock .hour-hand{stroke-width:4}
+.personal-clock{display:grid;justify-items:center;gap:8px;padding:18px}.personal-clock strong{font-size:54px;font-weight:650;letter-spacing:-.045em;font-variant-numeric:tabular-nums}.personal-clock.minimal strong{font-weight:300;letter-spacing:.05em}.personal-clock span{color:var(--muted);font-size:13px}.personal-clock svg{width:140px;height:140px;stroke:currentColor;fill:none;stroke-width:2}.personal-clock .hour-hand{stroke-width:4}
 .time,.pill-idle b,.today-clock strong{font-variant-numeric:tabular-nums;letter-spacing:-.025em}:root[data-clock=minimal] :is(.time,.pill-idle b,.today-clock strong){font-weight:300;letter-spacing:.04em}
 .audio-response{height:36px;display:flex;justify-content:center;align-items:center;gap:5px}.audio-response i{width:5px;border-radius:8px;background:#a5bcff;height:calc(4px + var(--music-energy)*80px);transition:height 90ms linear}.audio-response i:nth-child(3n){height:calc(4px + var(--music-energy)*55px)}
-.island.live{border-color:#a5bcff}.island.ok-flash{outline:2px solid #a5e2be}
-@media(prefers-reduced-motion:reduce){.audio-response i{transition:none;height:8px}.island{box-shadow:0 18px 64px #0003}}.reduce-motion .audio-response i{transition:none;height:8px}
-:root[data-appearance=dark]{color-scheme:dark}
-
-/* Appearance correction: every light surface and its ink use the same palette. */
-:root[data-appearance=light]{--text:#17243a;--muted:#4e5f76;--mint:#226849;--lavender:#6450a5}
 .workspace .content{min-height:0;overflow-y:auto;flex:1}.workspace .content>[hidden]{display:none!important}.atmosphere{margin:4px 0 24px;max-height:none;overflow:visible}.workspace .tabs{min-height:44px}.workspace .topbar{flex-shrink:0}
-:root[data-appearance=light] .island :is(.tabs,.note-card,.note-editor,.task-row,.task-form,.tool-card,.shortcut-card,.backup-card,.translation-panel,.translation-bottom,.focus-sidebar,.calculator-keys,.calc-history,.preview-display label,.preview-display .night,.case-buttons button){background:rgba(255,255,255,.62);border-color:rgba(48,67,98,.2);color:var(--text)}
-:root[data-appearance=light] .island :is(p,label,small,.eyebrow,.micro,.time,.version,.compact-label,.compact-track,.setting-field,.setting-toggle strong,.setting-toggle small,.setting-field small,.settings-bottom,.translation-panel-foot,.translation-bottom p,.date-inputs label,.date-shift label,.converter label,.converter output,.converter input){color:var(--muted)}
-:root[data-appearance=light] .island :is(h1,h2,h3,strong,b,input,textarea,select,.note-title,.task-text,.preview-task){color:var(--text)}
-:root[data-appearance=light] .island :is(input,textarea,select){background:rgba(255,255,255,.72);border-color:#b8c6d8;color-scheme:light}
-:root[data-appearance=light] .island :is(input,textarea)::placeholder{color:#60718a}
-:root[data-appearance=light] .island .tabs button{color:#46556b}:root[data-appearance=light] .island .tabs button.active{background:#dae5f4;color:#162a48;box-shadow:0 1px 5px #243b5b18}
-:root[data-appearance=light] .island .icon-btn{color:#4b607c}:root[data-appearance=light] .island .icon-btn:hover,:root[data-appearance=light] .island .icon-btn.selected{background:#dce6f3;color:#142a49}
-:root[data-appearance=light] .island a{color:#4454a0}:root[data-appearance=light] .island .primary{background:#226849;color:#fff}:root[data-appearance=light] .island .setting-toggle input:checked{background:#226849}
-@media(max-width:650px){.atmosphere-controls{grid-template-columns:minmax(0,1fr)}}
-:root[data-appearance=light] .island :is(.search,.note-card.active,.note-card:hover,.task-capture,.keypad button,.segmented,.segmented button.active,.task-filters button.active,.empty-icon,.muted,.inline-confirm,.toast,.text-tool textarea,.preview-display label,.preview-display .night){background:#e4ecf6;border-color:#b8c6d8;color:var(--text)}
-:root[data-appearance=light] .island :is(.text-btn,.list-empty,.empty p,.offline,.save-status,.brand>strong>span,.note-date,.capture-options label,.calc-expression,.history-expression,.settings-bottom,.backup-card p){color:#4e5f76}
-:root[data-appearance=light] .island :is(.primary,.keypad .equals){background:#226849;color:white}
-:root[data-appearance=light] .island :is(select,input[type=date],input[type=datetime-local]){color-scheme:light}
 /* No illuminated outer corners: motion and reactions remain inside the rounded island. */
 .ear{display:none}.island{box-shadow:0 8px 24px #0002;isolation:isolate;transition:width .48s var(--ease-out),height .48s var(--ease-out),border-radius .48s var(--ease-out),background-color .25s,border-color .25s}
 .island::after{content:'';pointer-events:none;position:absolute;inset:0;border-radius:inherit;z-index:0;box-shadow:inset 0 0 calc(var(--music-energy)*36px) rgba(125,160,230,.5);opacity:.8}
 .island.ok-flash{outline:0;animation:island-arrival .65s ease-out}.island.focus-reacting .pill-dot{animation:focus-breathe 3s ease-in-out infinite}.island.media-reacting .compact-art{animation:music-sway 2s ease-in-out infinite}
 @keyframes island-arrival{0%{translate:0 0}35%{translate:0 -1px}100%{translate:0 0}}@keyframes focus-breathe{50%{opacity:.35;transform:scale(.8)}}@keyframes music-sway{50%{transform:rotate(4deg)}}
-.reduce-motion .island,.reduce-motion .island *{animation:none!important}.reduce-motion .island::after{box-shadow:none}@media(prefers-reduced-motion:reduce){.island,.island *{animation:none!important;transition:none!important}.island::after{box-shadow:none}}
-.system-audio-button{min-height:40px;padding:8px 14px;border:1px solid var(--island-edge);border-radius:12px;background:var(--island-field);margin-bottom:8px}.island{translate:0 calc(var(--music-energy)*-1.5px)}.reduce-motion .island{translate:none!important}@media(prefers-reduced-motion:reduce){.island{translate:none!important}}
+.reduce-motion .island,.reduce-motion .island *{animation:none!important}.reduce-motion .audio-response i{transition:none;height:8px}.reduce-motion .island::after{box-shadow:none}@media(prefers-reduced-motion:reduce){.island,.island *{animation:none!important;transition:none!important}.island::after{box-shadow:none}}
+.system-audio-button{min-height:40px;padding:8px 14px;border:1px solid var(--clay-edge);border-radius:12px;background:var(--clay-well);margin-bottom:8px}.island{translate:0 calc(var(--music-energy)*-1.5px)}.reduce-motion .island{translate:none!important}@media(prefers-reduced-motion:reduce){.island{translate:none!important}}
 /* The waveform moves; the island and its labels stay anchored. */
 .island{translate:none!important}.island.ok-flash{animation:none}.island.media-reacting .compact-art,.island.focus-reacting .pill-dot{animation:none}
 .signal{height:18px;gap:3px;align-items:center}.signal i,.signal i:nth-child(n){width:3px;height:16px;border-radius:3px;transform-origin:center;transform:scaleY(.3);opacity:1}
@@ -321,86 +295,13 @@ button,input,select,textarea{font-family:var(--font-body)}
 .translation-panel textarea{font-size:16px;line-height:1.75}
 :is(input,textarea,[dir=rtl]):lang(ar),.translation-panel textarea[dir=rtl]{font-family:"Segoe UI",Tahoma,sans-serif;letter-spacing:0;line-height:1.9}
 .time,.today-clock strong,.personal-clock strong,.timer-caption{font-variant-numeric:tabular-nums lining-nums}
-:root{--island-surface:rgba(17,24,33,.94);--island-ink:#edf2f7;--island-muted:#a8b5c5;--island-edge:rgba(180,203,223,.22);--island-field:rgba(180,203,223,.08)}
-:root[data-appearance=light]{--island-surface:rgba(246,249,252,.96);--island-ink:#152039;--island-muted:#4e5f76;--island-edge:rgba(53,76,99,.2);--island-field:rgba(29,51,91,.06);--text:#152039;--muted:#4e5f76;--mint:#226849;--lavender:#6450a5}
-:root:not([data-appearance=light]) .island :is(.workspace,.topbar,.tab-panel){background:transparent}
-:root:not([data-appearance=light]) .translation-bottom{background:var(--surface-base)}
-:root:not([data-appearance=light]) :is(.note-card,.task-row,.tool-card,.translation-panel,.now-playing,.companion-pair,.settings-grid section){background:var(--surface-card);border-color:var(--surface-border)}
-:root:not([data-appearance=light]) .translation-result{background:#192c29;border-color:#395c50}
-:root:not([data-appearance=light]) :is(.translation-languages label,.translation-panel>label,.translation-panel-foot,.translation-bottom p){color:#b6c3d2}
-.island{box-shadow:0 18px 54px #0005,0 2px 8px #0003}
-.island input::placeholder,.island textarea::placeholder{color:var(--island-muted);opacity:.85}
-.island button:disabled{opacity:.5}
-.island :is(button,input,textarea,select):focus-visible{outline-color:var(--mint);outline-offset:3px}
-.island-battery{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;color:var(--island-ink);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.island-battery{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;color:var(--text);font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .island-battery.is-charging{color:var(--mint)}.island-battery.is-low{color:#ffb183}
 :root[data-appearance=light] .island-battery.is-low{color:#9c3d14}
 .compact-face>.island-battery{margin-inline-start:auto}.compact-face .pill-idle{min-width:0;gap:7px;justify-content:flex-start}
 .island.compact:has(.island-battery):not(.live){width:280px}
 .compact-face .compact-track{flex:1;min-width:0}
 .top-actions>.island-battery{margin-inline-end:8px}
-/* Glass belongs to the shell and controls. Reading surfaces keep a steady tint. */
-:root {
-  --island-surface: #132034ed;
-  --island-muted: #c2cede;
-  --island-field: #90b4e015;
-  --muted: #bbc9da;
-}
-:root[data-appearance=light] {
-  --island-surface: #eef5ffed;
-  --island-muted: #43536c;
-  --muted: #43536c;
-  --glass-edge: #56769657;
-  --glass-glint: #ffffff;
-  --glass-shade: #45648935;
-  --glass-tint: linear-gradient(155deg, #ffffffef, transparent 53%, #a8d9e33c);
-  --glass-panel: linear-gradient(155deg, #ffffff, #edf5ff);
-  --glass-control: #e5eef9;
-  --glass-active: #cddff4;
-  --glass-focus: #245b9a;
-}
-.island {
-  background: var(--glass-tint), var(--island-surface) !important;
-  border-color: var(--glass-edge);
-  -webkit-backdrop-filter: blur(28px) saturate(155%);
-  backdrop-filter: blur(28px) saturate(155%);
-  box-shadow: inset 0 1px 0 var(--glass-glint), inset 0 -1px 0 var(--glass-shade), 0 14px 42px #020a1938;
-}
-.island.live { border-color: var(--glass-focus); }
-.island .workspace :is(.tabs, .segmented, .task-capture, .search) {
-  background: var(--glass-control);
-  border-color: var(--glass-edge);
-  box-shadow: inset 0 1px 0 var(--glass-edge);
-}
-.island .workspace :is(.tabs, .segmented, .task-filters) button.active {
-  background: var(--glass-active);
-  color: var(--text);
-  box-shadow: inset 0 1px 0 var(--glass-glint);
-}
-.island :is(.note-card, .note-editor, .task-item, .tool-card, .shortcut-card, .focus-sidebar, .calc-history, .settings-grid section, .translation-panel) {
-  background: var(--glass-panel);
-  border-color: var(--glass-edge);
-}
-.island :is(.workspace-intro .eyebrow, .micro, .list-empty, .note-card small, .timer-caption, .compact-label, .compact-track) {
-  color: var(--muted);
-}
-.island .eyebrow { letter-spacing: .065em; }
-.workspace-intro h1 { line-height: 1.16; }
-.island :is(input, textarea)::placeholder { opacity: 1; }
-.island :is(button, input, textarea, select):focus-visible {
-  outline: 2px solid var(--glass-focus);
-  outline-offset: 2px;
-}
-:root[data-appearance=light] .island :is(.tabs, .segmented, .task-filters) button.active {
-  background: var(--glass-active);
-  color: var(--text);
-}
-:root[data-appearance=light] .island :is(.note-card, .note-editor, .tool-card, .shortcut-card, .focus-sidebar, .calc-history, .settings-grid section, .translation-panel) {
-  background: var(--glass-panel);
-  border-color: var(--glass-edge);
-}
-.island .note-card.active { box-shadow: inset 3px 0 var(--mint); }
-
 .island.expanded.capturing {
   width: min(460px, calc((100vw - 28px) / var(--scale)));
   height: auto;
@@ -416,21 +317,8 @@ button,input,select,textarea{font-family:var(--font-body)}
   width: 100%;
 }
 .capture-dialog label { display: grid; gap: 6px; }
-.capture-dialog input { min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--glass-edge); border-radius: 12px; }
+.capture-dialog input { min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--clay-edge); border-radius: 12px; }
 .capture-dialog > div { display: flex; justify-content: flex-end; gap: 12px; }
-
-/* Keep edge highlights and preview labels visible over bright desktop backgrounds. */
-.island-wrap .island {
-  box-shadow: inset 0 1px 0 var(--glass-glint), inset 0 -1px 0 var(--glass-shade), 0 14px 42px #020a1938;
-}
-.island .pill-idle, .island .compact-right { color: var(--island-ink); }
-.island .pill-weather svg { color: var(--glass-focus); }
-.island .preview-body :is(.preview-tasks, .music-row, .now-playing, .phone-feed, .hw-tile) {
-  background: var(--glass-panel);
-  border-color: var(--glass-edge);
-  color: var(--text);
-}
-:root[data-appearance=light] .island .preview-task small.late { color: #912e24; }
 
 /* Settings uses one vertical scroll area with cards sized to the actual pane. */
 .workspace { width: 100%; min-width: 0; }
@@ -451,11 +339,11 @@ button,input,select,textarea{font-family:var(--font-body)}
 .island .settings-content :is(.settings-card, .atmosphere) {
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--glass-edge);
+  border: 1px solid var(--clay-edge);
   border-radius: 18px;
-  background: var(--glass-panel);
+  background: var(--clay-card);
   color: var(--text);
-  box-shadow: inset 0 1px 0 var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--clay-edge);
 }
 .settings-content :is(.settings-card, .atmosphere) h2 {
   margin: 0 0 10px;
@@ -474,7 +362,7 @@ button,input,select,textarea{font-family:var(--font-body)}
   gap: 12px;
   min-height: 52px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--glass-edge);
+  border-bottom: 1px solid var(--clay-edge);
   cursor: pointer;
 }
 .setting-toggle:last-child { border-bottom: 0; }
@@ -489,9 +377,9 @@ button,input,select,textarea{font-family:var(--font-body)}
   height: 24px;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--glass-edge);
+  border: 1px solid var(--clay-edge);
   border-radius: 999px;
-  background: var(--glass-control);
+  background: var(--clay-control);
   cursor: inherit;
 }
 .island .setting-toggle input:checked { background: #226849; }
@@ -502,22 +390,22 @@ button,input,select,textarea{font-family:var(--font-body)}
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--glass-focus);
+  background: var(--clay-focus);
   transition: transform var(--t-fast) var(--ease-out);
 }
 .setting-toggle input:checked::before { background: white; transform: translateX(16px); }
 .setting-toggle input:disabled { opacity: .5; }
 .setting-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 0 10px; font-size: 13px; }
-.setting-field :is(input, select) { min-width: 0; width: 100%; min-height: 38px; border: 1px solid var(--glass-edge); border-radius: 10px; padding: 7px 10px; }
+.setting-field :is(input, select) { min-width: 0; width: 100%; min-height: 38px; border: 1px solid var(--clay-edge); border-radius: 10px; padding: 7px 10px; }
 .setting-range { display: grid; gap: 0; margin: 6px 0; font-size: 13px; }
 .setting-range > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .setting-range b { font-size: 12px; font-variant-numeric: tabular-nums; }
 .island .setting-range input { display: block; width: 100%; min-height: 22px; margin: 0; padding: 0; background: transparent; accent-color: var(--mint); cursor: pointer; }
 .settings-inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .settings-actions, .settings-bottom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.settings-bottom { justify-content: space-between; border-top: 1px solid var(--glass-edge); margin-top: 12px; padding-top: 8px; color: var(--muted); font-size: 12px; }
-.island .settings-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 10px; border: 1px solid var(--glass-edge); border-radius: 10px; background: var(--glass-control); color: var(--text); font-size: 12px; font-weight: 600; }
-.island .settings-action:hover:not(:disabled) { background: var(--glass-active); }
+.settings-bottom { justify-content: space-between; border-top: 1px solid var(--clay-edge); margin-top: 12px; padding-top: 8px; color: var(--muted); font-size: 12px; }
+.island .settings-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 10px; border: 1px solid var(--clay-edge); border-radius: 10px; background: var(--clay-control); color: var(--text); font-size: 12px; font-weight: 600; }
+.island .settings-action:hover:not(:disabled) { background: var(--clay-selected); }
 .settings-content .companion-pair { min-width: 0; }
 .settings-content .companion-pair > div { min-width: 0; }
 .settings-content .companion-pair code { overflow-wrap: anywhere; }
@@ -525,3 +413,121 @@ button,input,select,textarea{font-family:var(--font-body)}
 @container (max-width: 520px) {
   .settings-content .settings-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The island floats, while cards and controls have their own molded edges. */
+.island-wrap .island {
+  background: var(--clay-shell);
+  color: var(--text);
+  border: 2px solid var(--clay-edge);
+  box-shadow: var(--clay-deep);
+  backdrop-filter: none;
+}
+.island.live { border-color: var(--lavender); }
+.island::after { box-shadow: inset 0 0 calc(var(--music-energy) * 30px) var(--clay-lip); }
+.island .workspace, .island .topbar { background: none; }
+.island :is(.topbar, footer, .note-sidebar, .capture-options, .history-item, .checklist > label) {
+  border-color: var(--clay-edge);
+}
+.workspace :is(.content, .note-list, .task-list) { scrollbar-color: var(--clay-edge) transparent; }
+.workspace .content { padding-inline: 3px 8px; }
+.workspace .settings-content { padding-inline: 3px 10px; }
+.workspace-intro h1 { font-weight: 750; line-height: 1.16; color: var(--text); }
+.island :is(.eyebrow, .micro, .time, .version, .compact-label, .compact-track, .list-empty, .note-card p,
+  .note-card small, .note-bottom, .empty p, .offline, .text-btn, footer, footer kbd, .capture-options label,
+  .timer-caption, .history-item small, .duration-grid label, .session-dots span, .translation-panel > label,
+  .translation-panel-foot, .translation-bottom p, .translation-languages label, .brand > strong > span) {
+  color: var(--muted);
+}
+.island :is(.pill-idle b, .compact-right, .pill-weather, .today-clock strong, .personal-clock strong) { color: var(--text); }
+.island .pill-weather svg, .audio-response i { color: var(--lavender); }
+.audio-response i { background: var(--lavender); }
+
+.island :is(.note-card, .note-editor, .task-item, .tool-card, .shortcut-card, .focus-sidebar, .calc-history,
+  .translation-panel, .preview-tasks, .music-row, .now-playing, .phone-feed, .hw-tile, .companion-pair,
+  .toast, .inline-confirm, .empty-icon),
+.island .settings-content :is(.settings-card, .atmosphere) {
+  background: var(--clay-card);
+  border: 1px solid var(--clay-edge);
+  border-radius: 18px;
+  box-shadow: var(--clay-soft);
+  color: var(--text);
+}
+.island :is(.translation-result, .today-clock) { background: var(--clay-alt); }
+.island .today-clock { border-radius: 18px; padding-inline: 12px; box-shadow: var(--clay-soft); }
+.island .today-clock span { color: var(--muted); }
+.island .note-editor { padding: 13px; }
+.island .task-item { padding-inline: 10px; margin-bottom: 5px; }
+.island .calc-history { padding: 12px; }
+.island .focus-sidebar { padding: 10px 12px; }
+.island .translation-bottom { background: var(--clay-base); border-color: var(--clay-edge); }
+.island .translation-error, .island :is(.danger, .overdue, .late), .island .inline-confirm button:first-of-type { color: var(--clay-danger); }
+.island :is(.history-item strong, .note-title, .note-body, .task-name, .calc-expression,
+  .preview-task, .converter output, .date-result, .np-info strong, .np-info span) { color: var(--text); }
+
+.island :is(.tabs, .segmented, .task-capture, .search, .timer-orbit, .calculator form, .preview-display label),
+.island :is(input, textarea, select):not([type="range"], [type="checkbox"]) {
+  background: var(--clay-well);
+  border-color: var(--clay-edge);
+  box-shadow: var(--clay-recess);
+  color: var(--text);
+  border-radius: 13px;
+}
+.island :is(.note-title, .note-body, .checklist input, .search input, .task-capture input, .calculator form > input,
+  .translation-panel textarea):not([type="checkbox"]) {
+  background: transparent;
+  box-shadow: none;
+}
+.island :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+.island :is(select, input[type="date"], input[type="datetime-local"]) { color-scheme: inherit; }
+.island .timer-orbit { border-radius: 50%; }
+.island .timer-orbit .track { stroke: var(--clay-edge); }
+.island .calculator form { padding: 7px 10px; }
+.island .version, .island footer kbd { border-color: var(--clay-edge); }
+
+.island :is(.icon-btn, .settings-action, .system-audio-button, .translation-swap, .translation-panel-foot button,
+  .case-buttons button, .keypad button, .np-controls button, .music-row-controls button, .preview-display .night, .muted) {
+  background: var(--clay-control);
+  border: 1px solid var(--clay-edge);
+  border-radius: 12px;
+  box-shadow: var(--clay-soft);
+  color: var(--text);
+}
+.island :is(.tabs, .segmented, .task-filters) button { color: var(--muted); border-radius: 10px; }
+.island :is(.tabs, .segmented, .task-filters) button.active,
+.island :is(.note-card.active, .icon-btn.selected, .keypad .operator) {
+  background: var(--clay-selected);
+  color: var(--clay-ink);
+  box-shadow: var(--clay-candy);
+}
+.island .note-card.active :is(p, small, svg) { color: var(--clay-ink); }
+.island :is(.primary, .keypad .equals, .np-controls .np-play, .music-row-controls .play, .done .check-button) {
+  background: var(--clay-action);
+  color: var(--clay-mint-ink);
+  box-shadow: var(--clay-candy);
+  border-radius: 13px;
+}
+.island :is(.icon-btn, .settings-action, .primary, .keypad button, .tabs button):hover:not(:disabled) { filter: brightness(1.08); }
+.island :is(.tabs, .segmented, .task-filters) button:hover:not(.active) { background: var(--clay-control); color: var(--text); }
+.island :is(.primary, .settings-action, .keypad button):active:not(:disabled) { box-shadow: var(--clay-recess); }
+.island button:disabled { opacity: .55; }
+.island :is(button, input, textarea, select):focus-visible, .sticky :is(button, input, textarea):focus-visible {
+  outline: 2px solid var(--clay-focus);
+  outline-offset: 2px;
+}
+.island .compact-face:focus-visible { outline-offset: -5px; }
+.island .setting-toggle input:checked { background: var(--clay-action); }
+.island .setting-toggle input:checked::before { background: var(--clay-mint-ink); }
+
+.sticky {
+  background: var(--clay-shell);
+  border: 2px solid var(--clay-edge);
+  border-radius: 18px;
+  box-shadow: var(--clay-deep);
+  color: var(--text);
+}
+.sticky .sticky-bar { background: var(--clay-control); }
+.sticky :is(.sticky-title, .sticky-body, .sticky-checklist) { color: var(--text); }
+.sticky :is(.sticky-bar > span, .sticky-checklist .done, :is(input, textarea)::placeholder) { color: var(--muted); }
+.sticky .sticky-btn { background: var(--clay-card); border-radius: 8px; box-shadow: var(--clay-soft); color: var(--text); }
+
+@media (max-width: 650px) { .atmosphere-controls { grid-template-columns: minmax(0, 1fr); } }

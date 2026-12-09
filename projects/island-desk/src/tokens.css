@@ -1,21 +1,61 @@
-:root{--text:#edf2f7;--muted:#a8b5c5;--mint:#a6e1c5;--lavender:#c8bff0;
-  --font-body:"Segoe UI Variable Text","Segoe UI",Tahoma,system-ui,sans-serif;
-  --font-heading:"Segoe UI Variable Display","Segoe UI",Tahoma,system-ui,sans-serif;
-  --surface-base:#111821;--surface-card:#19232e;--surface-raised:#23303d;--surface-border:#354454;
-  /* Motion: reuse these everywhere. */
-  --spring:cubic-bezier(.22,1.12,.36,1);   /* soft overshoot for things that open */
-  --ease-out:cubic-bezier(.2,.8,.2,1);     /* settling movement */
-  --ease-in:cubic-bezier(.4,0,1,1);        /* quick exits */
-  --t-press:110ms;--t-fast:160ms;--t-base:260ms;--t-open:420ms;
-  --lift:translateY(-1px)}
-/* Keep type readable over the changing colors behind the island. */
-:root {
-  --glass-edge: #b7d8ff52;
-  --glass-glint: #e5f4ff69;
-  --glass-shade: #03091585;
-  --glass-tint: linear-gradient(155deg, #b8d4ff30, transparent 52%, #6bcfc01c);
-  --glass-panel: linear-gradient(155deg, #54739a36, #101d2b19), #182537;
-  --glass-control: #263b53;
-  --glass-active: #354f69;
-  --glass-focus: #a5d3ff;
+﻿:root {
+  color-scheme: dark;
+  --text: #fcf4ff;
+  --muted: #d3c5e1;
+  --mint: #b6ebd4;
+  --lavender: #dac7ff;
+  --font-body: "Nunito", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-heading: "Nunito", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+
+  --clay-base: #27223f;
+  --clay-shell: linear-gradient(145deg, #4e426d, #302849 72%);
+  --clay-card: linear-gradient(150deg, #534468, #3c3355 64%);
+  --clay-alt: linear-gradient(150deg, #45635e, #304943 72%);
+  --clay-control: linear-gradient(150deg, #65547f, #484062 73%);
+  --clay-selected: linear-gradient(150deg, #d8c4ff, #b49ae7 78%);
+  --clay-action: linear-gradient(150deg, #d4ffe9, #a4dac3 78%);
+  --clay-peach: linear-gradient(150deg, #ffe2d2, #e8ad9b 78%);
+  --clay-well: #302840;
+  --clay-edge: #a597bf64;
+  --clay-focus: #f2d49f;
+  --clay-ink: #2a1c3d;
+  --clay-danger: #ffbcb5;
+  --clay-mint-ink: #16372c;
+  --clay-lip: #fff0ff28;
+  --clay-shade: #20123275;
+  --clay-cast: #140e2c75;
+  --clay-soft: inset 0 2px 3px var(--clay-lip), inset -3px -5px 8px var(--clay-shade), 0 4px 8px var(--clay-cast);
+  --clay-deep: inset 2px 4px 10px var(--clay-lip), inset -5px -8px 16px var(--clay-shade), 0 12px 26px var(--clay-cast);
+  --clay-recess: inset 1px 3px 7px var(--clay-shade), 0 1px 0 var(--clay-lip);
+  --clay-candy: inset 1px 3px 5px #ffffff85, inset -2px -4px 6px #61477c45, 0 3px 6px var(--clay-cast);
+
+  --spring: cubic-bezier(.22, 1.12, .36, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --t-press: 110ms;
+  --t-fast: 160ms;
+  --t-base: 260ms;
+  --t-open: 420ms;
+  --lift: translateY(-1px);
+  --music-energy: 0;
+}
+
+:root[data-appearance="light"] {
+  color-scheme: light;
+  --text: #2a1c3d;
+  --muted: #51435f;
+  --mint: #235b4c;
+  --lavender: #554285;
+  --clay-base: #eadff2;
+  --clay-shell: linear-gradient(145deg, #fff4f1, #eddff4 72%);
+  --clay-card: linear-gradient(150deg, #fff8fd, #f0e3f8 64%);
+  --clay-alt: linear-gradient(150deg, #effff5, #d6eee2 72%);
+  --clay-control: linear-gradient(150deg, #fff7fb, #e8d8f2 73%);
+  --clay-well: #f4ebf7;
+  --clay-edge: #74588955;
+  --clay-focus: #5b3892;
+  --clay-danger: #862d3c;
+  --clay-lip: #ffffffd9;
+  --clay-shade: #906f9f40;
+  --clay-cast: #5e3d772e;
 }

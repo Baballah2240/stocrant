@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+
+import 'clay_theme.dart';
+
 import 'package:flutter/services.dart';
 
 import 'calculator.dart';
@@ -20,10 +23,7 @@ Widget heading(String title, String subtitle) => Padding(
         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
-      Text(
-        subtitle,
-        style: const TextStyle(color: Color(0xffb0b1bc), height: 1.5),
-      ),
+      Text(subtitle, style: const TextStyle(color: clayMuted, height: 1.5)),
     ],
   ),
 );
@@ -120,7 +120,7 @@ class NotesPage extends StatelessWidget {
                   itemCount: rows.length,
                   itemBuilder: (context, i) {
                     final note = rows[i];
-                    return Card(
+                    return ClayCard(
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(16),
                         title: Text(
@@ -236,7 +236,7 @@ class _TasksPageState extends State<TasksPage> {
                 )
               : ListView.builder(
                   itemCount: tasks.length,
-                  itemBuilder: (context, i) => Card(
+                  itemBuilder: (context, i) => ClayCard(
                     child: CheckboxListTile(
                       value: tasks[i]['done'] == true,
                       onChanged: (v) {
@@ -622,7 +622,7 @@ class ShortcutsPage extends StatelessWidget {
         child: ListView(
           children: [
             for (final row in store.rows('shortcuts'))
-              Card(
+              ClayCard(
                 child: ListTile(
                   leading: const Icon(Icons.open_in_new),
                   title: Text('${row['name']}'),

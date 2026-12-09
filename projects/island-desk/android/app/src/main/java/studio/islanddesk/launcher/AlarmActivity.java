@@ -2,9 +2,11 @@ package studio.islanddesk.launcher;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -16,6 +18,7 @@ import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
 import java.util.Date;
+import java.util.Locale;
 
 /** Full-screen ringing screen, shown over the lock screen. */
 public class AlarmActivity extends Activity {
@@ -28,66 +31,75 @@ public class AlarmActivity extends Activity {
         open = new WeakReference<>(this);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) { setShowWhenLocked(true); setTurnScreenOn(true); }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-        getWindow().setStatusBarColor(Color.BLACK);
-        getWindow().setNavigationBarColor(Color.BLACK);
+        getWindow().setStatusBarColor(MainActivity.CLAY_BASE);
+        getWindow().setNavigationBarColor(MainActivity.CLAY_BASE);
 
         String label = getIntent().getStringExtra("label");
         int snooze = getIntent().getIntExtra("snooze", 10);
         float dp = getResources().getDisplayMetrics().density;
+        boolean compact = getResources().getConfiguration().screenHeightDp < 440;
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
-        root.setBackgroundColor(Color.BLACK);
-        root.setPadding((int) (24 * dp), (int) (24 * dp), (int) (24 * dp), (int) (24 * dp));
+        root.setBackground(clay("#544271", "#27223F", "#27223F", 0, 0));
+        root.setPadding((int) (24 * dp), (int) (8 * dp), (int) (24 * dp), (int) (8 * dp));
 
         TextView pill = new TextView(this);
         pill.setText("  ●  Island alarm  ");
-        pill.setTextColor(Color.parseColor("#BCE8C8"));
+        pill.setTextColor(Color.parseColor("#DAC7FF"));
         pill.setTextSize(14);
         pill.setPadding((int) (18 * dp), (int) (10 * dp), (int) (18 * dp), (int) (10 * dp));
-        pill.setBackground(rounded("#000000", "#2A2A30", 22 * dp));
+        pill.setBackground(clay("#65547F", "#484062", "#827099", 22 * dp, dp));
+        pill.setElevation(4 * dp);
         root.addView(pill);
 
         TextView time = new TextView(this);
-        time.setText(android.text.format.DateFormat.format(android.text.format.DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm", new Date()));
+        String pattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "hma");
+        time.setText(android.text.format.DateFormat.format(pattern, new Date()));
         time.setSingleLine(true);
-        time.setTextColor(Color.WHITE);
-        time.setTextSize(96);
-        time.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        time.setTextColor(Color.parseColor("#FCF4FF"));
+        time.setTextSize(53);
+        time.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         time.setGravity(Gravity.CENTER);
-        time.setPadding(0, (int) (40 * dp), 0, 0);
+        time.setPadding(0, (int) ((compact ? 8 : 32) * dp), 0, 0);
         root.addView(time);
 
         TextView name = new TextView(this);
         name.setText(label == null || label.isEmpty() ? "Alarm" : label);
-        name.setTextColor(Color.parseColor("#8A8A94"));
+        name.setTextColor(Color.parseColor("#D3C5E1"));
         name.setTextSize(20);
         name.setGravity(Gravity.CENTER);
-        name.setPadding(0, 0, 0, (int) (56 * dp));
+        name.setMaxLines(1);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setPadding(0, 0, 0, (int) ((compact ? 14 : 40) * dp));
         root.addView(name);
 
-        root.addView(button("Snooze " + snooze + " min", "#1C1C20", Color.WHITE, dp, v -> send(AlarmService.ACTION_SNOOZE)));
+        root.addView(button("Snooze " + snooze + " min", false, dp, v -> send(AlarmService.ACTION_SNOOZE)));
         View gap = new View(this); root.addView(gap, new LinearLayout.LayoutParams(1, (int) (14 * dp)));
-        root.addView(button("Stop", "#FFFFFF", Color.BLACK, dp, v -> send(AlarmService.ACTION_STOP)));
+        root.addView(button("Stop", true, dp, v -> send(AlarmService.ACTION_STOP)));
         setContentView(root);
     }
 
-    private Button button(String text, String background, int color, float dp, View.OnClickListener click) {
+    private Button button(String text, boolean primary, float dp, View.OnClickListener click) {
         Button button = new Button(this);
         button.setText(text);
         button.setAllCaps(false);
         button.setTextSize(18);
-        button.setTextColor(color);
-        button.setBackground(rounded(background, background, 34 * dp));
+        button.setTextColor(Color.parseColor(primary ? "#16372C" : "#FCF4FF"));
+        GradientDrawable shape = primary
+            ? clay("#D4FFE9", "#A4DAC3", "#EBFFF5", 25 * dp, dp)
+            : clay("#65547F", "#484062", "#827099", 25 * dp, dp);
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), shape, null));
+        button.setElevation(6 * dp);
         button.setOnClickListener(click);
-        button.setLayoutParams(new LinearLayout.LayoutParams((int) (280 * dp), (int) (68 * dp)));
+        button.setLayoutParams(new LinearLayout.LayoutParams((int) (280 * dp), (int) (54 * dp)));
         return button;
     }
-    private static GradientDrawable rounded(String fill, String stroke, float radius) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(Color.parseColor(fill));
-        shape.setStroke(2, Color.parseColor(stroke));
+    private static GradientDrawable clay(String highlight, String shade, String edge, float radius, float dp) {
+        GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[] { Color.parseColor(highlight), Color.parseColor(shade) });
+        shape.setStroke(Math.round(2 * dp), Color.parseColor(edge));
         shape.setCornerRadius(radius);
         return shape;
     }

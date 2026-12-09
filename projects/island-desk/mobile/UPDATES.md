@@ -1,5 +1,11 @@
 # Mobile updates
 
+## Clay appearance
+
+- Applied molded surfaces, rounded controls, and a violet, lilac, and mint palette across the Android launcher, phone companion, and Flutter workspace preview.
+- Matched the Android ringing screen to the launcher and display the alarm time with AM/PM.
+- Save a launcher build with `npm run mobile:save -- launcher` or a Flutter preview build with `npm run mobile:save`.
+
 ## Wi-Fi and clock
 
 - The Android launcher home shows Wi-Fi connection status and opens Android Wi-Fi settings.
