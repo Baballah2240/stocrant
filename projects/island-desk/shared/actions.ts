@@ -30,6 +30,10 @@ export function reduce(data: PocketData, action: Action, now: number, newId: () 
       const input = action.task || {}, existing = data.tasks.find(task => task.id === input.id);
       const priority = ["low", "medium", "high"].includes(input.priority as string) ? input.priority! : existing?.priority || "medium";
       const task: Task = { id: existing?.id || (validId(input.id) ? input.id! : newId()), text: String(input.text ?? existing?.text ?? "").slice(0, 2000), done: Boolean(input.done ?? existing?.done ?? false), priority, due: String(input.due ?? existing?.due ?? "").slice(0, 10), reminderAt: String(input.reminderAt ?? existing?.reminderAt ?? "").slice(0, 30), notified: existing && input.reminderAt === undefined ? existing.notified : false, createdAt: existing?.createdAt || now };
+      if (existing) {
+        task.reminderDays = existing.reminderDays;
+        if (task.reminderAt === existing.reminderAt) task.reminderLastAt = existing.reminderLastAt;
+      }
       if (!task.text.trim()) throw Error("A task needs some text.");
       return { ...data, tasks: existing ? data.tasks.map(item => item.id === task.id ? task : item) : [task, ...data.tasks] };
     }

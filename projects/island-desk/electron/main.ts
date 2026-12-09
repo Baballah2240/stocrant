@@ -12,7 +12,9 @@ import { watchStats, stopStats } from "./stats.js";
 import { fetchWeather } from "./weather.js";
 import { startMedia, stopMedia, mediaCommand, media } from "./media.js";
 import { spotlight, resetOverlays, prepareOverlays } from "./dim.js";
-import { getBattery, getBrightness, setBrightness, getNightLight, setNightLight, getWifiStatus } from "./system.js";
+import { getBattery, getBrightness, setBrightness, getNightLight, setNightLight, getWifiStatus, chromeSearch, getVolume, setVolume } from "./system.js";
+import { reminderOccurrence, sameReminder } from "../shared/reminders.js";
+import { notificationStatus, watchWindowsNotifications } from "./notifications.js";
 import type { CaptureKind, ContentPatch, DesktopEvent, PhoneFeed, PhoneItem, Weather } from "../shared/bridge.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,7 +58,7 @@ function snapshot(): Snapshot {
 }
 function position() {
   const display = screen.getAllDisplays().find(display => display.id === store.settings.displayId) || screen.getPrimaryDisplay();
-  const area = display.workArea, width = Math.min(1100, area.width), y = area.y; // The island hangs from the top edge like a notch; offsets move it sideways only.
+  const area = display.workArea, width = Math.min(1100, area.width), y = area.y + Math.min(Math.round(store.settings.offsetY), Math.max(0, area.height - 160));
   const x = Math.round(Math.max(area.x, Math.min(area.x + area.width - width, area.x + (area.width - width) / 2 + store.settings.offsetX)));
   window.setBounds({ x, y, width, height: Math.min(820, area.y + area.height - y) });
   window.setAlwaysOnTop(store.settings.alwaysOnTop, floatingLevel);
@@ -114,6 +116,11 @@ function trayMenu() {
     { type: "separator" }, { label: "Quit Island Desk", click: () => { quitting = true; app.quit(); } },
   ]));
 }
+function syncWindowsNotifications() {
+  watchWindowsNotifications(store.settings.windowsNotifications && !quitting, activity => {
+    if (window.isVisible() && !hiding) window.webContents.send("desktop-event", { type: "activity", activity } satisfies DesktopEvent);
+  });
+}
 function notify(title: string, body: string) {
   if (!store.settings.notifications || !Notification.isSupported()) return;
   const notification = new Notification({ title, body, silent: true });
@@ -122,9 +129,17 @@ function notify(title: string, body: string) {
 function tick() {
   const phase = store.timer.phase;
   if (advanceTimer(store)) { save(true); emit({ type: "timer", timer: store.timer, completedPhase: phase }); notify(phase === "work" ? "A little space to breathe" : "Ready for a fresh start?", phase === "work" ? "Your focus session is complete. Start your break when you’re ready." : "Your break is complete. Start your next focus session."); trayMenu(); }
+  if (!store.settings.notifications) return;
   let changed = false;
+  const now = Date.now();
   for (const task of store.tasks) {
-    if (!task.done && !task.notified && task.reminderAt && Date.parse(task.reminderAt) <= Date.now() && store.settings.notifications) { task.notified = true; changed = true; notify("A gentle reminder", task.text); emit({ type: "activity", activity: { kind: "reminder", title: "Reminder", text: task.text } }); }
+    const occurrence = reminderOccurrence(task, now);
+    if (occurrence === null) continue;
+    if (task.reminderDays?.length) task.reminderLastAt = occurrence;
+    else task.notified = true;
+    changed = true;
+    notify("A gentle reminder", task.text);
+    emit({ type: "activity", activity: { kind: "reminder", title: "Reminder", text: task.text } });
   }
   if (changed) { save(); emit({ type: "replace", snapshot: snapshot() }); }
 }
@@ -139,7 +154,16 @@ function installIpc() {
     if (!patch || typeof patch !== "object" || Object.keys(patch).some(key => !["notes", "tasks", "calculations", "shortcuts"].includes(key))) throw Error("Invalid content update.");
     // Sticky placement is owned by the main process; keep it when the island sends a notes list.
     if (patch.notes) patch.notes = patch.notes.map(note => ({ ...note, sticky: store.notes.find(old => old.id === note.id)?.sticky ?? null }));
-    store = validateStore({ ...store, ...patch }); save(); syncStickies(); if (patch.notes) emit({ type: "replace", snapshot: snapshot() });
+    const next = validateStore({ ...store, ...patch });
+    if (patch.tasks) {
+      const previous = new Map(store.tasks.map(task => [task.id, task]));
+      for (const task of next.tasks) {
+        const old = previous.get(task.id);
+        if (!old || !sameReminder(task, old)) { task.reminderLastAt = undefined; task.notified = false; }
+        else { task.reminderLastAt = old.reminderLastAt; task.notified = old.notified; }
+      }
+    }
+    store = next; save(); syncStickies(); if (patch.notes) emit({ type: "replace", snapshot: snapshot() });
   });
   handle("capture-save", (kind: CaptureKind, input: string) => {
     if (!captureReturn || !["auto", "note", "task"].includes(kind) || typeof input !== "string" || input.length > 2000)
@@ -200,7 +224,7 @@ function installIpc() {
     if (next.globalShortcut !== store.settings.globalShortcut) registerShortcut(next.globalShortcut); else try { registerShortcut(next.globalShortcut); } catch { /* still taken; keep using the tray */ }
     if (next.companion && !store.settings.companion) await startCompanion(companionHost); else if (!next.companion && store.settings.companion) stopCompanion();
     const oldDuration = duration(store.timer.phase, store.settings);
-    store.settings = next;
+    store.settings = next; syncWindowsNotifications();
     if (!store.timer.running && store.timer.remainingMs === oldDuration) store.timer.remainingMs = duration(store.timer.phase, next);
     if (next.weatherCity !== weatherCity) setTimeout(() => void refreshWeather(true), 0);
     position(); for (const s of stickies.values()) if (!s.isDestroyed()) s.setAlwaysOnTop(next.alwaysOnTop); save(true); trayMenu(); emit({ type: "timer", timer: store.timer }); return next;
@@ -219,7 +243,7 @@ function installIpc() {
     const confirmation = await dialog.showMessageBox(window, { type: "warning", title: "Replace this workspace?", message: "Import replaces your notes, tasks, timer and shortcuts.", detail: "A recovery copy of the current workspace will be kept on this device. Display, startup and global shortcut settings stay unchanged.", buttons: ["Cancel", "Restore backup"], defaultId: 0, cancelId: 0 });
     if (confirmation.response !== 1) return false;
     flush(); copyFileSync(dataFile, dataFile + ".before-import-" + Date.now());
-    imported.settings = { ...imported.settings, displayId: store.settings.displayId, offsetX: store.settings.offsetX, offsetY: store.settings.offsetY, scale: store.settings.scale, globalShortcut: store.settings.globalShortcut, launchAtStartup: store.settings.launchAtStartup };
+    imported.settings = { ...imported.settings, displayId: store.settings.displayId, offsetX: store.settings.offsetX, offsetY: store.settings.offsetY, scale: store.settings.scale, globalShortcut: store.settings.globalShortcut, launchAtStartup: store.settings.launchAtStartup, windowsNotifications: store.settings.windowsNotifications };
     if (imported.settings.companion) await startCompanion(companionHost); else stopCompanion();
     store = imported; position(); repositionStickies(); syncStickies();
     for (const sticky of stickies.values()) sticky.setAlwaysOnTop(store.settings.alwaysOnTop);
@@ -255,6 +279,15 @@ function installIpc() {
   handle("display-get", () => displayState);
   handle("wifi-status", getWifiStatus);
   handle("wifi-settings", () => shell.openExternal("ms-settings:network-wifi"));
+  handle("system-settings", (page: unknown) => {
+    const uri = page === "bluetooth" ? "ms-settings:bluetooth" : page === "power" ? "ms-settings:powersleep" : page === "notification-access" ? "ms-settings:privacy-notifications" : null;
+    if (process.platform !== "win32" || !uri) throw Error("This Windows Settings page is unavailable.");
+    return shell.openExternal(uri);
+  });
+  handle("windows-notification-status", notificationStatus);
+  handle("chrome-search", chromeSearch);
+  handle("volume-get", getVolume);
+  handle("volume-set", setVolume);
   handle("display-set", async (patch: { brightness?: unknown; nightLight?: unknown }) => {
     if (typeof patch?.brightness === "number" && Number.isFinite(patch.brightness)) await setBrightness(patch.brightness);
     if (typeof patch?.nightLight === "boolean") await setNightLight(patch.nightLight);
@@ -375,7 +408,7 @@ function createWindow() {
 if (!app.requestSingleInstanceLock() && !testing) app.quit();
 else {
   app.whenReady().then(() => {
-    readData(); createWindow(); installIpc(); syncStickies(); setTimeout(prepareOverlays, 1500); let lastTrack = "";
+    readData(); createWindow(); installIpc(); syncWindowsNotifications(); syncStickies(); setTimeout(prepareOverlays, 1500); let lastTrack = "";
     void refreshWeather(); setInterval(() => void refreshWeather(), 5 * 60000);
     startMedia(state => {
       emit({ type: "media", media: state });
@@ -398,5 +431,5 @@ else {
     if (testing && process.argv.includes("--smoke")) void import("./smoke.js").then(module => module.runSmoke(window, () => ({ store, mode, rect, ignoring, dataFile }), setMode, quickCapture, () => { quitting = true; app.quit(); }));
   }).catch(error => { dialog.showErrorBox("Island Desk could not start", String(error)); app.quit(); });
 }
-app.on("before-quit", () => { quitting = true; stopStats(); stopCompanion(); stopMedia(); resetOverlays(); clearInterval(hitTimer); clearInterval(trayTimer); try { if (dataFile) flush(); } catch { /* Keep the last successfully saved file. */ } globalShortcut.unregisterAll(); });
+app.on("before-quit", () => { quitting = true; syncWindowsNotifications(); stopStats(); stopCompanion(); stopMedia(); resetOverlays(); clearInterval(hitTimer); clearInterval(trayTimer); try { if (dataFile) flush(); } catch { /* Keep the last successfully saved file. */ } globalShortcut.unregisterAll(); });
 app.on("window-all-closed", () => { if (quitting) app.quit(); });

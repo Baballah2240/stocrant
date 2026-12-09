@@ -84,6 +84,14 @@
       {
         "from": "electron/stats.ps1",
         "to": "stats.ps1"
+      },
+      {
+        "from": "electron/notifications.ps1",
+        "to": "notifications.ps1"
+      },
+      {
+        "from": "electron/volume.ps1",
+        "to": "volume.ps1"
       }
     ]
   }

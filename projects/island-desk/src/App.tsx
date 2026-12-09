@@ -1,4 +1,5 @@
 import { BatteryIndicator, useBattery } from "./Battery";
+import { ChromeSearch, QuickControls, WindowsNotificationSetting } from "./DesktopControls";
 import { WifiSettings } from "./WifiSettings";
 import Atmosphere from './Atmosphere';
 import { Translation, useTranslation } from "./Translation";
@@ -6,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { Icon, type IconName } from "./icons";
 import { calculate } from "../shared/calculator";
 import { defaults, duration, localDate, remaining, timeText, type Mode, type Note, type Settings, type Shortcut, type Snapshot, type Store, type Tab, type Task } from "../shared/model";
-import type { Activity, CaptureKind, CompanionInfo, ContentPatch, DisplayState, MediaState, PhoneFeed, Stats, Weather } from "../shared/bridge";
+import type { Activity, CaptureKind, CompanionInfo, ContentPatch, MediaState, PhoneFeed, Stats, Weather } from "../shared/bridge";
 
 const tabs: { id: Tab; label: string; icon: IconName }[] = [{ id: "notes", label: "Notes", icon: "notes" }, { id: "tasks", label: "Tasks", icon: "tasks" }, { id: "calculator", label: "Calculator", icon: "calculator" }, { id: "focus", label: "Focus", icon: "focus" }, { id: "tools", label: "Tools", icon: "tools" }, { id: "shortcuts", label: "Shortcuts", icon: "shortcuts" }, { id: "translation", label: "Translate", icon: "translate" }];
 const uid = () => crypto.randomUUID();
@@ -16,6 +17,7 @@ export default function App() {
   const translation = useTranslation();
   const battery = useBattery();
   const [store, setStore] = useState<Store>(defaults), [snapshot, setSnapshot] = useState<Snapshot | null>(null), [mode, setMode] = useState<Mode>("compact"), [tab, setTab] = useState<Tab>("notes"), [now, setNow] = useState(Date.now()), [toast, setToast] = useState(""), [saved, setSaved] = useState(true), [ready, setReady] = useState(false), [media, setMedia] = useState<MediaState>({ active: false }), [phone, setPhone] = useState<PhoneFeed>({ connected: false, device: "", items: [], at: 0 }), [activity, setActivity] = useState<Activity | null>(null), [weather, setWeather] = useState<Weather | null>(null);
+  const [activityLeaving, setActivityLeaving] = useState(false);
   const [localSound,setLocalSound]=useState(false);
   useEffect(()=>{const changed=(e:Event)=>setLocalSound(Boolean((e as CustomEvent<{active:boolean}>).detail?.active));window.addEventListener("island-audio-state",changed);return()=>window.removeEventListener("island-audio-state",changed);},[]);
   const activityQueue = useRef<Activity[]>([]), activityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -29,6 +31,8 @@ export default function App() {
   useEffect(() => { if (!ok) return; const timer = setTimeout(() => setOk(0), 700); return () => clearTimeout(timer); }, [ok]);
   function openActivity(item: Activity) {
     if (activityTimer.current) clearTimeout(activityTimer.current); activityTimer.current = null; setActivity(null); activityQueue.current = [];
+    setActivityLeaving(false);
+    if (item.kind === "windows") return;
     if (item.kind === "reminder") { setTab("tasks"); api?.mode("expanded"); }
     else if (item.kind === "timer") { setTab("focus"); api?.mode("expanded"); }
     else api?.mode("preview");
@@ -36,7 +40,12 @@ export default function App() {
   function playNext() {
     const next = activityQueue.current.shift();
     if (!next) { setActivity(null); activityTimer.current = null; return; }
-    setActivity(next); activityTimer.current = setTimeout(() => { setActivity(null); activityTimer.current = setTimeout(playNext, 420); }, next.kind === "music" ? 3800 : 4800);
+    setActivityLeaving(false);
+    setActivity(next);
+    activityTimer.current = setTimeout(() => {
+      setActivityLeaving(true);
+      activityTimer.current = setTimeout(playNext, 230);
+    }, next.kind === "music" ? 3800 : 4800);
   }
   const [capture, setCapture] = useState<CaptureKind | null>(null);
   const storeRef = useRef(store), modeRef = useRef(mode), island = useRef<HTMLElement>(null), hover = useRef<ReturnType<typeof setTimeout> | null>(null), toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -64,7 +73,7 @@ export default function App() {
     void api.phone().then(setPhone).catch(() => undefined);
     void api.weather().then(setWeather).catch(() => undefined);
     const clock = setInterval(() => setNow(Date.now()), 250);
-    return () => { dispose(); clearInterval(clock); };
+    return () => { dispose(); clearInterval(clock); clearTimeout(activityTimer.current ?? undefined); activityTimer.current = null; activityQueue.current = []; };
   }, []);
   useEffect(() => {
     let frame = 0, last = 0;
@@ -114,18 +123,27 @@ export default function App() {
   useLayoutEffect(() => { if (content.current) content.current.scrollTop = 0; }, [tab]);
   const [toastShown, toastLeaving] = useLeaving(toast);
   return <main className={`canvas ${store.settings.reducedMotion ? "reduce-motion" : ""}`} style={{ "--scale": store.settings.scale } as CSSProperties}>
-    <div className={`island-wrap wrap-${mode}`}><i className="ear left" aria-hidden="true"/><i className="ear right" aria-hidden="true"/><section ref={island} className={`island ${mode} ${capture ? "capturing" : ""} ${ok ? "ok-flash" : ""} ${focused ? "focus-reacting" : ""} ${media.active && media.playing ? "media-reacting" : ""} ${activity && mode === "compact" ? `live live-${activity.kind}` : ""}`} aria-label="Island Desk" onMouseEnter={() => { if (modeRef.current === "compact") hover.current = setTimeout(() => { if (modeRef.current === "compact") api?.mode("preview"); }, 180); }} onMouseLeave={() => { if (hover.current) clearTimeout(hover.current); }}>
-      {activity && mode === "compact" && <button className="live-card" key={activity.title + activity.text} role="status" aria-live="polite" onClick={() => openActivity(activity)} title="Open">
-        <span className="live-ring">{activity.icon ? <img src={activity.icon} alt=""/> : <Icon name={activity.kind === "music" ? "music" : activity.kind === "timer" ? "focus" : activity.kind === "reminder" ? "alarm" : activity.kind === "connected" ? "check" : "notes"} size={17}/>}</span>
-        <span className="live-text"><b>{activity.title}</b><small>{activity.text}</small></span>
-        {activity.kind === "music" ? <span className="signal music active"><i/><i/><i/><i/></span> : <Icon name="chevron" size={15}/>}
-      </button>}
-      <button className={`compact-face ${activity && mode === "compact" ? "hidden-face" : ""}`} aria-label="Expand Island Desk" onClick={() => api?.mode("expanded")} tabIndex={mode === "expanded" ? -1 : 0}>
+    <div className={`island-wrap wrap-${mode}`}><i className="ear left" aria-hidden="true"/><i className="ear right" aria-hidden="true"/><section ref={island} className={`island ${mode} ${capture ? "capturing" : ""} ${ok ? "ok-flash" : ""} ${focused ? "focus-reacting" : ""} ${media.active && media.playing ? "media-reacting" : ""} ${activity && mode === "compact" ? `live live-${activity.kind}` : ""}`} aria-label="Island Desk" onMouseLeave={() => { if (hover.current) clearTimeout(hover.current); }}>
+      {activity && (mode === "compact" || activity.kind === "windows") && <div className={`live-card ${mode !== "compact" ? "live-overlay" : ""} ${activityLeaving ? "live-leaving" : ""}`} key={activity.title + activity.text}>
+        <div className="live-announcement" role="status" aria-live="polite">
+          <span className="live-ring">{activity.icon ? <img src={activity.icon} alt=""/> : <Icon name={activity.kind === "music" ? "music" : activity.kind === "timer" ? "focus" : activity.kind === "reminder" ? "alarm" : activity.kind === "connected" ? "check" : "notes"} size={17}/>}</span>
+          <span className="live-text"><b>{activity.title}</b><small>{activity.text}</small></span>
+        </div>
+        {activity.kind === "music" && <span className="signal music active" aria-hidden="true"><i/><i/><i/><i/></span>}
+        <button className="live-action" onClick={() => openActivity(activity)} aria-label={activity.kind === "windows" ? "Dismiss Windows notification" : "Open announcement"}><Icon name={activity.kind === "windows" ? "close" : "chevron"} size={17}/></button>
+      </div>}
+      <button className={`compact-face ${activity && mode === "compact" ? "hidden-face" : ""}`} aria-label="Expand Island Desk" onMouseEnter={() => {
+        if (modeRef.current === "compact" && !activity) hover.current = setTimeout(() => { if (modeRef.current === "compact") api?.mode("preview"); }, 200);
+      }} onMouseLeave={() => { if (hover.current) clearTimeout(hover.current); }} onClick={() => api?.mode("expanded")} tabIndex={mode !== "compact" || !!activity ? -1 : 0}>
         {!focused && (media.active || localSound) ? <>{media.active && media.art ? <img className="compact-art" src={media.art} alt=""/> : <span className="compact-art blank"><Icon name="music" size={13}/></span>}<span className="compact-label compact-track">{media.active ? media.title : "Device audio"}</span><span className={`signal music ${(media.active && media.playing) || localSound ? "active" : "paused"}`}><i/><i/><i/><i/></span></>
           : focused ? <><span className="signal active"><i/><i/><i/><i/></span><span className="compact-label">{store.timer.phase === "work" ? "In the flow" : "Take a breather"}</span><span className="compact-right"><Rolling text={timeText(timerMs)}/></span></>
           : <span className="pill-idle"><b>{clockLabel}</b>{weather && <><i className="pill-sep"/><span className="pill-weather"><Icon name={weatherIcon(weather)} size={15}/>{weather.temp}°</span></>}<i className={`pill-dot ${phone.connected ? "on" : ""}`} title={phone.connected ? `${phone.device} connected` : "Island Desk"}/></span>}
         <BatteryIndicator battery={battery}/>
       </button>
+      {mode === "compact" && <div className={`bar-tools ${activity ? "bar-announcing" : ""}`}>
+        <ChromeSearch report={text => announce({ kind: "connected", title: "Chrome search", text })}/>
+        <button className="bar-controls" aria-label="Open quick controls" title="Quick controls" onClick={() => api?.mode("preview")}><Icon name="settings" size={15}/></button>
+      </div>}
       {mode === "preview" && <Preview onSettings={() => { setTab("settings"); api?.mode("expanded"); }} weather={weather} phone={phone} media={media} now={now} clock={clockLabel} date={dateLabel} tasks={store.tasks} focus={focused ? `${timeText(timerMs)} · ${store.timer.phase === "work" ? "focus" : "break"}` : ""} message={message} onOpen={() => { setTab("tasks"); api?.mode("expanded"); }}/>}
       <div className="workspace" aria-hidden={mode !== "expanded" || !!capture} inert={mode !== "expanded" || !!capture}>
         <header className="topbar"><div className="brand"><span className="brand-mark"><i/><i/></span><strong>island<span>desk</span></strong><span className="version">{snapshot ? `V${snapshot.version}` : ""}</span></div><div className="top-actions"><BatteryIndicator battery={battery}/><span className="time">{clockLabel}</span><button className={`icon-btn ${tab === "settings" ? "selected" : ""}`} title="Settings" aria-label="Settings" onClick={() => setTab("settings")}><Icon name="settings"/></button><button className="icon-btn" title="Collapse · Esc" aria-label="Collapse island" onClick={() => api.mode("compact")}><Icon name="close"/></button></div></header>
@@ -196,14 +214,27 @@ function Notes({ notes, onChange }: { notes: Note[]; onChange: (notes: Note[]) =
     </article> : <div className="empty-note"><Empty icon="notes" title="No note selected" detail="Choose an existing note or create a new one."/><button className="primary" onClick={create}><Icon name="plus" size={16}/>Create your first note</button></div>}
   </div>;
 }
+const weekdays = Array.from({ length: 7 }, (_, day) => day);
+const weekdayLabel = (day: number, width: "short" | "long") =>
+  new Intl.DateTimeFormat(undefined, { weekday: width }).format(new Date(2026, 0, 4 + day));
+
+function ReminderDays({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) {
+  return <fieldset className="reminder-days">
+    <legend>Repeat on</legend>
+    {weekdays.map(day => <button type="button" key={day} aria-label={weekdayLabel(day, "long")} aria-pressed={days.includes(day)}
+      onClick={() => onChange(days.includes(day) ? days.filter(value => value !== day) : [...days, day].sort((a, b) => a - b))}>{weekdayLabel(day, "short")}</button>)}
+    <small>{days.length ? days.length === 7 ? "Daily" : "Weekly" : "Once"}</small>
+  </fieldset>;
+}
+
 function Tasks({ tasks, onChange }: { tasks: Task[]; onChange: (tasks: Task[]) => void }) {
-  const [filter, setFilter] = useState("today"), [text, setText] = useState(""), [priority, setPriority] = useState<Task["priority"]>("medium"), [due, setDue] = useState(localDate()), [reminderAt, setReminder] = useState(""), [expanded, setExpanded] = useState("");
+  const [filter, setFilter] = useState("today"), [text, setText] = useState(""), [priority, setPriority] = useState<Task["priority"]>("medium"), [due, setDue] = useState(localDate()), [reminderAt, setReminder] = useState(""), [reminderDays, setReminderDays] = useState<number[]>([]), [expanded, setExpanded] = useState("");
   const today = localDate(), open = tasks.filter(task => !task.done), done = tasks.filter(task => task.done).length;
   const shown = tasks.filter(task => filter === "done" ? task.done : !task.done && (filter === "all" || !task.due || task.due <= today)).sort((a, b) => ({ high: 0, medium: 1, low: 2 }[a.priority] - { high: 0, medium: 1, low: 2 }[b.priority]) || (a.due || "9999").localeCompare(b.due || "9999"));
   function patch(id: string, input: Partial<Task>) { onChange(tasks.map(task => task.id === id ? { ...task, ...input } : task)); }
   return <div className="tasks-panel"><div className="section-row"><div><h2>Task list</h2></div><span className="pill muted">{done} complete · {open.length} to go</span></div><div className="task-filters">{[["today", "Today"], ["all", "All tasks"], ["done", "Completed"]].map(([value, label]) => <button key={value} className={filter === value ? "active" : ""} onClick={() => setFilter(value)}>{label}</button>)}</div>
-    <form className="task-capture" onSubmit={event => { event.preventDefault(); if (!text.trim()) return; onChange([{ id: uid(), text: text.trim(), priority, due, reminderAt, notified: false, done: false, createdAt: Date.now() }, ...tasks]); setText(""); setReminder(""); }}><div><Icon name="plus"/><input aria-label="New task" placeholder="Enter a task" maxLength={2000} value={text} onChange={event => setText(event.target.value)}/><button className="primary" disabled={!text.trim()} type="submit">Add task<Icon name="arrow" size={15}/></button></div><div className="capture-options"><label>Priority<select aria-label="Task priority" value={priority} onChange={event => setPriority(event.target.value as Task["priority"])}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><label>Due<input aria-label="Task due date" type="date" value={due} onChange={event => setDue(event.target.value)}/></label><label>Remind me<input aria-label="Task reminder" type="datetime-local" value={reminderAt} onChange={event => setReminder(event.target.value)}/></label></div></form>
-    <div className="task-list">{shown.map(task => <div className={`task-item ${task.done ? "done" : ""}`} key={task.id}><div className="task-line"><button className="check-button" aria-label={task.done ? `Reopen ${task.text}` : `Complete ${task.text}`} onClick={() => patch(task.id, { done: !task.done })}>{task.done && <Icon name="check" size={13}/>}</button><button className="task-name" onClick={() => setExpanded(expanded === task.id ? "" : task.id)}>{task.text}</button><span className={`priority ${task.priority}`}><i/>{task.priority}</span>{task.due && <span className={`due ${task.due < today && !task.done ? "overdue" : ""}`}>{task.due === today ? "Today" : new Date(task.due + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}<button className="icon-btn" aria-label={`Edit ${task.text}`} onClick={() => setExpanded(expanded === task.id ? "" : task.id)}><Icon name="chevron" size={14}/></button></div>{expanded === task.id && <div className="task-edit"><input aria-label="Edit task text" value={task.text} maxLength={2000} onChange={event => patch(task.id, { text: event.target.value })}/><label>Priority<select value={task.priority} onChange={event => patch(task.id, { priority: event.target.value as Task["priority"] })}><option>low</option><option>medium</option><option>high</option></select></label><label>Due<input type="date" value={task.due} onChange={event => patch(task.id, { due: event.target.value })}/></label><label>Reminder<input type="datetime-local" value={task.reminderAt} onChange={event => patch(task.id, { reminderAt: event.target.value, notified: false })}/></label><button className="icon-btn danger" aria-label="Delete task" onClick={() => onChange(tasks.filter(item => item.id !== task.id))}><Icon name="trash" size={16}/></button></div>}</div>)}{!shown.length && <Empty icon="tasks" title={filter === "done" ? "No completed tasks" : "No tasks in this view"} detail={filter === "done" ? "Your completed tasks will collect here." : "Add a task or choose a different filter."}/>}</div>
+    <form className="task-capture" onSubmit={event => { event.preventDefault(); if (!text.trim()) return; onChange([{ id: uid(), text: text.trim(), priority, due, reminderAt, reminderDays: reminderAt ? reminderDays : [], notified: false, done: false, createdAt: Date.now() }, ...tasks]); setText(""); setReminder(""); setReminderDays([]); }}><div><Icon name="plus"/><input aria-label="New task" placeholder="Enter a task" maxLength={2000} value={text} onChange={event => setText(event.target.value)}/><button className="primary" disabled={!text.trim()} type="submit">Add task<Icon name="arrow" size={15}/></button></div><div className="capture-options"><label>Priority<select aria-label="Task priority" value={priority} onChange={event => setPriority(event.target.value as Task["priority"])}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><label>Due<input aria-label="Task due date" type="date" value={due} onChange={event => setDue(event.target.value)}/></label><label>Remind me<input aria-label="Task reminder" type="datetime-local" value={reminderAt} onChange={event => setReminder(event.target.value)}/></label>{reminderAt && <ReminderDays days={reminderDays} onChange={setReminderDays}/>}</div></form>
+    <div className="task-list">{shown.map(task => <div className={`task-item ${task.done ? "done" : ""}`} key={task.id}><div className="task-line"><button className="check-button" aria-label={task.done ? `Reopen ${task.text}` : `Complete ${task.text}`} onClick={() => patch(task.id, { done: !task.done })}>{task.done && <Icon name="check" size={13}/>}</button><button className="task-name" onClick={() => setExpanded(expanded === task.id ? "" : task.id)}>{task.text}</button><span className={`priority ${task.priority}`}><i/>{task.priority}</span>{task.due && <span className={`due ${task.due < today && !task.done ? "overdue" : ""}`}>{task.due === today ? "Today" : new Date(task.due + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}<button className="icon-btn" aria-label={`Edit ${task.text}`} onClick={() => setExpanded(expanded === task.id ? "" : task.id)}><Icon name="chevron" size={14}/></button></div>{expanded === task.id && <div className="task-edit"><input aria-label="Edit task text" value={task.text} maxLength={2000} onChange={event => patch(task.id, { text: event.target.value })}/><label>Priority<select value={task.priority} onChange={event => patch(task.id, { priority: event.target.value as Task["priority"] })}><option>low</option><option>medium</option><option>high</option></select></label><label>Due<input type="date" value={task.due} onChange={event => patch(task.id, { due: event.target.value })}/></label><label>Reminder<input type="datetime-local" value={task.reminderAt} onChange={event => patch(task.id, { reminderAt: event.target.value, reminderLastAt: undefined, notified: false })}/></label>{task.reminderAt && <ReminderDays days={task.reminderDays ?? []} onChange={reminderDays => patch(task.id, { reminderDays, reminderLastAt: undefined, notified: false })}/> }<button className="icon-btn danger" aria-label="Delete task" onClick={() => onChange(tasks.filter(item => item.id !== task.id))}><Icon name="trash" size={16}/></button></div>}</div>)}{!shown.length && <Empty icon="tasks" title={filter === "done" ? "No completed tasks" : "No tasks in this view"} detail={filter === "done" ? "Your completed tasks will collect here." : "Add a task or choose a different filter."}/>}</div>
   </div>;
 }
 function Calculator({ items, onChange, message }: { items: Store["calculations"]; onChange: (items: Store["calculations"]) => void; message: (text: string) => void }) {
@@ -275,9 +306,9 @@ function Preferences({ settings, snapshot, update, message }: { settings: Settin
           {snapshot.displays.map(display => <option key={display.id} value={display.id}>{display.label} ({display.width} x {display.height}){display.primary ? " - primary" : ""}</option>)}
         </select></label>
         <label className="setting-range"><span>Island size <b>{Math.round(settings.scale * 100)}%</b></span><input type="range" aria-label="Island size" min="0.8" max="1.15" step="0.05" value={settings.scale} onChange={event => void update({ scale: Number(event.target.value) })}/></label>
-        <label className="setting-range"><span>From top <b>{settings.offsetY} px</b></span><input type="range" aria-label="Vertical position" min="0" max="240" step="4" value={settings.offsetY} onChange={event => void update({ offsetY: Number(event.target.value) })}/></label>
+        <label className="setting-range"><span>From top <b>{settings.offsetY} px</b></span><input type="range" aria-label="Vertical position" min="0" max="240" step="1" value={settings.offsetY} onChange={event => void update({ offsetY: Number(event.target.value) })}/></label>
         <label className="setting-range"><span>From center <b>{settings.offsetX} px</b></span><input type="range" aria-label="Horizontal position" min="-700" max="700" step="10" value={settings.offsetX} onChange={event => void update({ offsetX: Number(event.target.value) })}/></label>
-        <button className="settings-action" onClick={() => void update({ offsetX: 0, offsetY: 16, scale: 1, displayId: null })}><Icon name="reset" size={14}/>Reset placement</button>
+        <button className="settings-action" onClick={() => void update({ offsetX: 0, offsetY: 5, scale: 1, displayId: null })}><Icon name="reset" size={14}/>Reset placement</button>
       </section>
       <section className="settings-card" aria-labelledby="connection-settings">
         <h2 id="connection-settings">Wi-Fi, weather & phone</h2>
@@ -292,6 +323,7 @@ function Preferences({ settings, snapshot, update, message }: { settings: Settin
         <h2 id="reminder-settings">Reminders & shortcuts</h2>
         {toggle("sound", "Focus chime", "Play a sound when a session ends.")}
         {toggle("notifications", "Desktop reminders", "Show task reminders and focus notifications.")}
+        <WindowsNotificationSetting enabled={settings.windowsNotifications} update={windowsNotifications => void update({ windowsNotifications })} report={message}/>
         <form className="setting-field" onSubmit={event => { event.preventDefault(); void update({ globalShortcut: shortcut.trim() }).then(ok => { if (ok) message("Your new shortcut is ready."); }); }}>
           <label htmlFor="global-shortcut">Global keyboard shortcut</label>
           <div className="settings-inline"><input id="global-shortcut" value={shortcut} maxLength={100} onChange={event => setShortcut(event.target.value)}/><button className="settings-action" disabled={!shortcut.trim()}>Apply</button></div>
@@ -315,20 +347,9 @@ function WorkspaceDataSettings({ version, message }: { version: string; message:
 }
 const priorityRank = { high: 0, medium: 1, low: 2 } as const;
 function Preview({ onSettings, weather, phone, media, now, clock, date, tasks, focus, message, onOpen }: { onSettings: () => void; weather: Weather | null; phone: PhoneFeed; media: MediaState; now: number; clock: string; date: string; tasks: Task[]; focus: string; message: (text: string) => void; onOpen: () => void }) {
-  const [display, setDisplay] = useState<DisplayState | null>(null), [level, setLevel] = useState<number | null>(null);
   const pending = tasks.filter(task => !task.done).sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999") || priorityRank[a.priority] - priorityRank[b.priority]);
-  const today = localDate(), sendTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => { void api?.display().then(state => { setDisplay(state); setLevel(state.brightness); }).catch(() => setDisplay({ brightness: null, nightLight: null })); }, []);
-  function brightness(value: number) {
-    setLevel(value); if (sendTimer.current) clearTimeout(sendTimer.current);
-    sendTimer.current = setTimeout(() => void api.setDisplay({ brightness: value }).catch(error => message(error.message)), 120);
-  }
-  function night() {
-    if (display?.nightLight == null) return;
-    const next = !display.nightLight; setDisplay({ ...display, nightLight: next });
-    void api.setDisplay({ nightLight: next }).then(setDisplay).catch(error => { setDisplay({ ...display }); message(error.message); });
-  }
-  const pages = [...(media.active ? ["music"] : []), "today", "system"] as const;
+  const today = localDate();
+  const pages = ["today", ...(media.active ? ["music"] : []), "system"] as const;
   const [page, setPage] = useState(0), previousPage = useRef(0), pageDirectionRef = useRef<"forward" | "back">("forward");
   if (previousPage.current !== page) { pageDirectionRef.current = page > previousPage.current ? "forward" : "back"; previousPage.current = page; }
   const pageDirection = pageDirectionRef.current;
@@ -348,10 +369,7 @@ function Preview({ onSettings, weather, phone, media, now, clock, date, tasks, f
       {pending.length ? pending.slice(0, 3).map(task => <span className={`preview-task ${task.priority}`} key={task.id}><i/>{task.text}{task.due && <small className={task.due < today ? "late" : ""}>{task.due === today ? "Today" : task.due < today ? "Overdue" : task.due.slice(5)}</small>}</span>) : <span className="preview-task none">Nothing waiting on you.</span>}
       {pending.length > 3 && <small className="more">+{pending.length - 3} more</small>}
     </button>}
-    <div className="preview-display">
-      <label title="Screen brightness"><Icon name="sun"/><input type="range" min={0} max={100} step={5} value={level ?? 50} disabled={level === null} aria-label="Screen brightness" onChange={event => brightness(Number(event.target.value))}/><span>{level === null ? "—" : `${level}%`}</span></label>
-      <button className={`night ${display?.nightLight ? "on" : ""}`} disabled={display?.nightLight == null} onClick={night} aria-pressed={!!display?.nightLight} title="Night light"><Icon name="moon"/>Night light</button>
-    </div>
+    <QuickControls report={message}/>
   </div>;
 }
 

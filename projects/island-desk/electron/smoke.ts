@@ -78,6 +78,9 @@ export async function runSmoke(window: BrowserWindow, state: State, setMode: (m:
   results.rendered = (await window.webContents.executeJavaScript("document.querySelector('#root')?.children.length > 0")) as boolean;
   const compact = state().rect.width * state().rect.height;
   results.clickThrough = state().ignoring;
+  const area = screen.getDisplayMatching(window.getBounds()).workArea;
+  results.floatingSearchBar = state().rect.height <= 36 && window.getBounds().y - area.y === 5 &&
+    await window.webContents.executeJavaScript("!!document.querySelector('input[aria-label=\"Search in Chrome\"]')");
   const battery = await window.webContents.executeJavaScript("window.island.battery()");
   results.nativeBatteryValid = battery === null || (Number.isInteger(battery.level) && battery.level >= 0 && battery.level <= 100 && typeof battery.charging === "boolean" && typeof battery.onAC === "boolean");
   window.webContents.send("desktop-event", { type: "battery", battery: { level: 45, charging: true, onAC: true } }); await wait(150);
@@ -87,9 +90,29 @@ export async function runSmoke(window: BrowserWindow, state: State, setMode: (m:
   window.webContents.send("desktop-event", { type: "battery", battery: null }); await wait(150);
   results.batteryUnavailableHidden = await window.webContents.executeJavaScript("!document.querySelector('.island-battery')");
   window.webContents.send("desktop-event", { type: "battery", battery });
+  const volume = await window.webContents.executeJavaScript("window.island.volume()");
+  results.nativeVolumeValid = volume === null || (Number.isInteger(volume) && volume >= 0 && volume <= 100);
+  setMode("preview"); await wait(120);
+  results.quickControlsVisible = await window.webContents.executeJavaScript(`(() => {
+    const light = document.querySelector('input[aria-label="Screen brightness"]');
+    const volume = document.querySelector('input[aria-label="Output volume"]');
+    const actions = document.querySelector('.quick-actions')?.textContent ?? '';
+    return !!light && !!volume && light.getBoundingClientRect().top < volume.getBoundingClientRect().top &&
+      actions.includes('Battery mode') && actions.includes('Bluetooth');
+  })()`);
   setMode("expanded"); await wait(900);
   results.expanded = state().mode === "expanded" && state().rect.width * state().rect.height > compact;
   results.keyboardFocus = window.isFocused() && (await window.webContents.executeJavaScript("document.hasFocus()")) === true;
+  window.webContents.send("desktop-event", { type: "activity", activity: { kind: "windows", title: "Windows smoke test", text: "Test popup" } });
+  await wait(150);
+  results.windowsPopup = await window.webContents.executeJavaScript(`(async () => {
+    const popup = document.querySelector(".live-overlay");
+    const close = popup?.querySelector('button[aria-label="Dismiss Windows notification"]');
+    const visible = !!close && popup.textContent.includes("Windows smoke test") && getComputedStyle(popup).animationName !== "none";
+    close?.click();
+    await new Promise(requestAnimationFrame);
+    return visible && !document.querySelector(".live-overlay");
+  })()`).then(Boolean);
   await window.webContents.executeJavaScript("document.querySelector('button[aria-label=Settings]').click()"); await wait(400);
   const settingsLayout = await window.webContents.executeJavaScript(`(() => {
     const content = document.querySelector(".settings-content");
@@ -128,6 +151,11 @@ export async function runSmoke(window: BrowserWindow, state: State, setMode: (m:
   results.quickCaptureOpens = state().mode === "expanded" && await window.webContents.executeJavaScript("document.activeElement === document.querySelector('.capture-dialog input')");
   async function submitCapture(text: string) {
     for (const keyCode of text) window.webContents.sendInputEvent({ type: "char", keyCode });
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const value = await window.webContents.executeJavaScript("document.querySelector('.capture-dialog input')?.value");
+      if (value === text) break;
+      await wait(25);
+    }
     await window.webContents.executeJavaScript("document.querySelector('.capture-dialog').requestSubmit()");
     await wait(250);
   }

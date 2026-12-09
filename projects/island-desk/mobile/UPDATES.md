@@ -1,5 +1,9 @@
 # Mobile updates
 
+## Task reminder sync
+
+- Phone task edits preserve weekday schedules and delivery history for reminders created on Windows.
+
 ## Clay appearance
 
 - Applied molded surfaces, rounded controls, and a violet, lilac, and mint palette across the Android launcher, phone companion, and Flutter workspace preview.

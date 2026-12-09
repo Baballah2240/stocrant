@@ -1,10 +1,57 @@
 // Windows display controls: brightness (WMI, built-in/laptop panels) and Night Light (per-user CloudStore registry blob).
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { app } from "electron";
 import { promisify } from "node:util";
 import type { BatteryState } from "../shared/bridge.js";
 const run = promisify(execFile);
 const NIGHT_KEY = ["HKCU", "Software", "Microsoft", "Windows", "CurrentVersion", "CloudStore", "Store", "DefaultAccount", "Current", "default$windows.data.bluelightreduction.bluelightreductionstate", "windows.data.bluelightreduction.bluelightreductionstate"].join(String.fromCharCode(92));
 const ps = async (script: string) => (await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 8000 })).stdout.trim();
+
+let volumeWrite: Promise<unknown> = Promise.resolve();
+async function endpointVolume(level?: number) {
+  const file = app.isPackaged ? join(process.resourcesPath, "volume.ps1") : fileURLToPath(new URL("../../electron/volume.ps1", import.meta.url));
+  const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", file];
+  if (level !== undefined) args.push("-Level", String(level));
+  const result = (await run("powershell.exe", args, { windowsHide: true, timeout: 8000 })).stdout.trim();
+  if (!/^\d{1,3}$/.test(result) || Number(result) > 100) throw Error("Windows audio output is unavailable.");
+  return Number(result);
+}
+export async function getVolume() {
+  if (process.platform !== "win32") return null;
+  try { await volumeWrite; return await endpointVolume(); } catch { return null; }
+}
+export function setVolume(level: unknown) {
+  if (process.platform !== "win32" || typeof level !== "number" || !Number.isFinite(level)) throw Error("Invalid output volume.");
+  const next = volumeWrite.then(() => endpointVolume(Math.max(0, Math.min(100, Math.round(level))))).catch(() => { throw Error("Could not change the Windows output volume."); });
+  volumeWrite = next.catch(() => undefined);
+  return next;
+}
+
+export async function chromeSearch(query: unknown) {
+  if (process.platform !== "win32" || typeof query !== "string" || !query.trim() || query.length > 500) throw Error("Enter a search of up to 500 characters.");
+  const roots = [process.env.ProgramW6432, process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA];
+  let chrome = roots.filter((root): root is string => !!root).map(root => join(root, "Google", "Chrome", "Application", "chrome.exe")).find(existsSync);
+  for (const hive of ["HKCU", "HKLM"]) {
+    if (chrome) break;
+    try {
+      const key = [hive, "SOFTWARE", "Microsoft", "Windows", "CurrentVersion", "App Paths", "chrome.exe"].join(String.fromCharCode(92));
+      const { stdout } = await run("reg.exe", ["query", key, "/ve"], { windowsHide: true, timeout: 3000 });
+      const path = stdout.match(/REG_SZ\s+(.+\.exe)\s*$/im)?.[1].trim();
+      if (path && path.toLowerCase().endsWith("\\chrome.exe") && existsSync(path)) chrome = path;
+    } catch { /* Chrome may be registered under the other hive. */ }
+  }
+  if (!chrome) throw Error("Google Chrome is not installed or registered on this PC.");
+  const url = new URL("https://www.google.com/search");
+  url.searchParams.set("q", query.trim());
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(chrome!, [url.href], { detached: true, stdio: "ignore", windowsHide: true });
+    child.once("error", () => reject(Error("Google Chrome could not be opened.")));
+    child.once("spawn", () => { child.unref(); resolve(); });
+  });
+}
 
 let batteryRead: Promise<BatteryState | null> | null = null;
 export async function getWifiStatus(): Promise<boolean | null> {

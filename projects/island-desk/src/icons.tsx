@@ -1,5 +1,8 @@
-export type IconName = "translate" | "swap" | "notes" | "tasks" | "calculator" | "focus" | "tools" | "shortcuts" | "settings" | "plus" | "search" | "pin" | "trash" | "arrow" | "check" | "play" | "pause" | "reset" | "skip" | "close" | "download" | "upload" | "folder" | "globe" | "sun" | "chevron" | "copy" | "moon" | "sticky" | "music" | "previous" | "alarm" | "grid" | "cloud" | "rain" | "storm" | "snow" | "fog" | "cpu" | "ram" | "gpu" | "disk" | "up" | "down" | "wifi";
+export type IconName = "translate" | "swap" | "notes" | "tasks" | "calculator" | "focus" | "tools" | "shortcuts" | "settings" | "plus" | "search" | "pin" | "trash" | "arrow" | "check" | "play" | "pause" | "reset" | "skip" | "close" | "download" | "upload" | "folder" | "globe" | "sun" | "chevron" | "copy" | "moon" | "sticky" | "music" | "previous" | "alarm" | "grid" | "cloud" | "rain" | "storm" | "snow" | "fog" | "cpu" | "ram" | "gpu" | "disk" | "up" | "down" | "wifi" | "volume" | "bluetooth" | "energy";
 const paths: Record<IconName, React.ReactNode> = {
+  volume: <path d="M3 9h4l5-4v14l-5-4H3zm12-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>,
+  bluetooth: <path d="m7 7 10 10-5 4V3l5 4L7 17"/>,
+  energy: <path d="M9 2h6m3 3H6v17h12zM13 8l-3 6h4l-3 5"/>,
   wifi: <path d="M3 9a14 14 0 0 1 18 0M6 12a9 9 0 0 1 12 0m-9 3a4.5 4.5 0 0 1 6 0m-3 3h.01"/>,
   translate: <><path d="M3 5h12M9 3v2M5 5c1 5 4 8 8 10M13 5c-1 5-4 8-9 11M13 21l4-10 4 10M14.5 17h5"/></>,
   swap: <path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4"/>,
