@@ -23,6 +23,7 @@ export interface DesktopBridge {
   cancelCapture(): void;
   settings(patch: Partial<Settings>): Promise<Settings>;
   mode(mode: Mode): void;
+  previewFocus(focused: boolean): void;
   geometry(rect: { x: number; y: number; width: number; height: number; radius: number }): void;
   timer(action: "toggle" | "reset" | "skip" | "work" | "break"): Promise<Timer>;
   backupExport(): Promise<boolean>;

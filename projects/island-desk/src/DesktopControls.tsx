@@ -5,22 +5,25 @@ import { Icon } from "./icons";
 const api = window.island;
 type Report = (message: string) => void;
 
-export function ChromeSearch({ report }: { report: Report }) {
+export function ChromeSearch() {
   const [query, setQuery] = useState("");
   const [working, setWorking] = useState(false);
-  return <form className="chrome-search" role="search" onSubmit={event => {
+  const [error, setError] = useState("");
+  return <div className="chrome-search-field"><form className="chrome-search" role="search" onSubmit={event => {
     event.preventDefault();
     if (!query.trim() || working) return;
     setWorking(true);
-    void api.chromeSearch(query).then(() => setQuery("")).catch(error => report(error.message)).finally(() => setWorking(false));
+    setError("");
+    void api.chromeSearch(query).then(() => setQuery("")).catch(error => setError(error.message)).finally(() => setWorking(false));
   }}>
+    <Icon name="search" size={16}/>
     <input type="search" aria-label="Search in Chrome" placeholder="Search in Chrome" maxLength={500}
-      value={query} onChange={event => setQuery(event.target.value)} />
-    <button type="submit" aria-label="Open search in Chrome" disabled={working || !query.trim()}><Icon name="search" size={14}/></button>
-  </form>;
+      value={query} aria-describedby={error ? "chrome-search-error" : undefined} onChange={event => { setQuery(event.target.value); setError(""); }} />
+    <button type="submit" aria-label="Open search in Chrome" disabled={working || !query.trim()}><Icon name="arrow" size={15}/></button>
+  </form>{error && <p id="chrome-search-error" role="alert">{error}</p>}</div>;
 }
 
-export function QuickControls({ report }: { report: Report }) {
+export function QuickControls() {
   const [display, setDisplay] = useState<DisplayState | null>(null);
   const [light, setLight] = useState<number | null>(null);
   const [volume, setVolume] = useState<number | null>(null);
@@ -63,15 +66,15 @@ export function QuickControls({ report }: { report: Report }) {
     void api.setDisplay({ nightLight: !display.nightLight }).then(setDisplay).catch(failure => setError(failure.message)).finally(() => setNightBusy(false));
   }
   function open(page: "power" | "bluetooth") {
-    void api.openSystemSettings(page).catch(failure => report(failure.message));
+    void api.openSystemSettings(page).catch(failure => setError(failure.message));
   }
 
   return <section className="preview-display quick-controls" aria-label="Quick controls">
     <label title={light === null ? "Windows brightness control is unavailable for this display" : "Screen brightness"}>
-      <Icon name="sun"/><input type="range" min={0} max={100} value={light ?? 0} disabled={light === null} aria-label="Screen brightness" onChange={event => adjust("light", Number(event.target.value))}/><span>{light === null ? "—" : `${light}%`}</span>
+      <span className="control-label"><Icon name="sun" size={16}/>Brightness</span><input type="range" min={0} max={100} value={light ?? 0} disabled={light === null} aria-label="Screen brightness" onChange={event => adjust("light", Number(event.target.value))}/><output>{light === null ? "—" : `${light}%`}</output>
     </label>
     <label title={volume === null ? "Windows audio output is unavailable" : "Output volume"}>
-      <Icon name="volume"/><input type="range" min={0} max={100} value={volume ?? 0} disabled={volume === null} aria-label="Output volume" onChange={event => adjust("volume", Number(event.target.value))}/><span>{volume === null ? "—" : `${volume}%`}</span>
+      <span className="control-label"><Icon name="volume" size={16}/>Volume</span><input type="range" min={0} max={100} value={volume ?? 0} disabled={volume === null} aria-label="Output volume" onChange={event => adjust("volume", Number(event.target.value))}/><output>{volume === null ? "—" : `${volume}%`}</output>
     </label>
     <div className="quick-actions">
       <button className="night" disabled={display?.nightLight == null || nightBusy} onClick={night} aria-pressed={!!display?.nightLight}><Icon name="moon" size={15}/>Night light</button>

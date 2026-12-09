@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("island", {
   snapshot: () => invoke("snapshot"), save: (patch: unknown) => invoke("content", patch), settings: (patch: unknown) => invoke("settings", patch),
   saveCapture: (kind: string, text: string) => invoke("capture-save", kind, text), cancelCapture: () => ipcRenderer.send("capture-cancel"),
   mode: (mode: string) => ipcRenderer.send("mode", mode), geometry: (rect: unknown) => ipcRenderer.send("geometry", rect),
+  previewFocus: (focused: boolean) => ipcRenderer.send("preview-focus", focused),
   timer: (action: string) => invoke("timer", action), backupExport: () => invoke("export"), backupImport: () => invoke("import"),
   wifiStatus: () => invoke("wifi-status"), openWifiSettings: () => invoke("wifi-settings"),
   openSystemSettings: (page: string) => invoke("system-settings", page),

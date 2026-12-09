@@ -25,6 +25,7 @@ if (testing) app.setPath("userData", resolve(process.env.ISLAND_DESK_TEST_DIR!))
 app.setAppUserModelId("studio.islanddesk.desktop");
 let window: BrowserWindow, tray: Tray, store: Store = defaults(), mode: Mode = "compact", quitting = false, saveTimer: ReturnType<typeof setTimeout> | undefined, hitTimer: ReturnType<typeof setInterval>;
 let rect = { x: 0, y: 0, width: 0, height: 0, radius: 30 }, ignoring = true, modalDepth = 0, pendingCollapse = false;
+let previewFocused = false;
 let dimWanted = false, dimShown = false, dimChangedAt = 0;
 let dataFile = "", currentShortcut = "", trayTimer: ReturnType<typeof setInterval>;
 const stickies = new Map<string, BrowserWindow>();
@@ -73,7 +74,7 @@ function hideIsland(){
 function setMode(next: Mode) {
   hiding=false;if(hideFade){clearInterval(hideFade);hideFade=undefined;}window.setOpacity(1);
   if (next !== "expanded") captureReturn = undefined;
-  mode = next; pendingCollapse = false;
+  mode = next; pendingCollapse = false; previewFocused = false;
   if (!window.isVisible()) window.showInactive();
   emit({ type: "mode", mode });
   if (mode === "expanded") { window.show(); window.focus(); app.focus({ steal: true }); window.webContents.focus(); }
@@ -298,6 +299,12 @@ function installIpc() {
   handle("open-data", () => shell.openPath(dirname(dataFile)));
   ipcMain.on("capture-cancel", event => { trust(event); finishCapture(); });
   ipcMain.on("mode", (event, next) => { trust(event); if (["compact", "preview", "expanded"].includes(next)) { if (next === "expanded") window.setFocusable(true); setMode(next); } });
+  ipcMain.on("preview-focus", (event, focused: unknown) => {
+    trust(event);
+    if (event.sender !== window.webContents || mode !== "preview" || typeof focused !== "boolean") return;
+    previewFocused = focused;
+    if (focused) pendingCollapse = false;
+  });
   ipcMain.on("geometry", (event, value) => { trust(event); if (value && ["x", "y", "width", "height", "radius"].every(key => typeof value[key] === "number" && Number.isFinite(value[key]) && value[key] >= 0 && value[key] <= 5000)) rect = value; });
   ipcMain.on("hide", event => { trust(event); hideIsland(); });
   ipcMain.on("quit", event => { trust(event); quitting = true; app.quit(); });
@@ -380,7 +387,7 @@ function createWindow() {
     try{const sources=await desktopCapturer.getSources({types:["screen"],thumbnailSize:{width:0,height:0}});if(sources[0])callback({video:sources[0],audio:"loopback"});else callback({});}catch{callback({});}
   });
   window.on("always-on-top-changed", (_event, onTop) => { if(!onTop && store.settings.alwaysOnTop && !restoringTop){restoringTop=true;setImmediate(()=>{if(!window.isDestroyed() && store.settings.alwaysOnTop && window.isVisible() && !window.isAlwaysOnTop())window.setAlwaysOnTop(true,floatingLevel);restoringTop=false;});} });
-  window.on("blur", () => { if (mode === "expanded" && !modalDepth && !hiding) setMode("compact"); });
+  window.on("blur", () => { previewFocused = false; if (mode === "expanded" && !modalDepth && !hiding) setMode("compact"); });
   window.on("close", event => { if (!quitting) { event.preventDefault(); hideIsland(); } });
   window.once("ready-to-show", () => window.showInactive());
   const devUrl = process.env.ISLAND_DESK_DEV_URL;
@@ -393,7 +400,10 @@ function createWindow() {
     const point = screen.getCursorScreenPoint(), bounds = window.getBounds();
     const inside = insideRoundedRect(point.x - bounds.x, point.y - bounds.y, rect);
     if (ignoring === inside) { ignoring = !inside; window.setIgnoreMouseEvents(ignoring, { forward: true }); }
-    if (!inside && mode === "preview" && !pendingCollapse) { pendingCollapse = true; setTimeout(() => { if (pendingCollapse && mode === "preview") setMode("compact"); }, 220); }
+    if (!inside && mode === "preview" && !previewFocused && !pendingCollapse) {
+      pendingCollapse = true;
+      setTimeout(() => { if (pendingCollapse && mode === "preview" && !previewFocused) setMode("compact"); }, 220);
+    }
     if (inside) pendingCollapse = false;
     // Spotlight whatever is under the pointer: the island, or a sticky note on the desktop.
     const hoveredSticky = [...stickies.values()].find(s => { if (s.isDestroyed() || !s.isVisible()) return false; const b = s.getBounds(); return point.x >= b.x && point.x < b.x + b.width && point.y >= b.y && point.y < b.y + b.height; });

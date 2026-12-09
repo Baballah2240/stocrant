@@ -122,8 +122,31 @@ export default function App() {
   const content = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { if (content.current) content.current.scrollTop = 0; }, [tab]);
   const [toastShown, toastLeaving] = useLeaving(toast);
+  const focusPreviewSearch = useRef(false);
+  useLayoutEffect(() => {
+    if (mode === "preview" && focusPreviewSearch.current) {
+      focusPreviewSearch.current = false;
+      island.current?.querySelector<HTMLInputElement>(".chrome-search input")?.focus();
+    }
+  }, [mode]);
+  function openPreviewSearch() {
+    clearTimeout(hover.current ?? undefined);
+    if (mode === "preview") island.current?.querySelector<HTMLInputElement>(".chrome-search input")?.focus();
+    else {
+      focusPreviewSearch.current = true;
+      api?.mode("preview");
+    }
+  }
   return <main className={`canvas ${store.settings.reducedMotion ? "reduce-motion" : ""}`} style={{ "--scale": store.settings.scale } as CSSProperties}>
-    <div className={`island-wrap wrap-${mode}`}><i className="ear left" aria-hidden="true"/><i className="ear right" aria-hidden="true"/><section ref={island} className={`island ${mode} ${capture ? "capturing" : ""} ${ok ? "ok-flash" : ""} ${focused ? "focus-reacting" : ""} ${media.active && media.playing ? "media-reacting" : ""} ${activity && mode === "compact" ? `live live-${activity.kind}` : ""}`} aria-label="Island Desk" onMouseLeave={() => { if (hover.current) clearTimeout(hover.current); }}>
+    <div className={`island-wrap wrap-${mode}`}><i className="ear left" aria-hidden="true"/><i className="ear right" aria-hidden="true"/><section ref={island} className={`island ${mode} ${capture ? "capturing" : ""} ${ok ? "ok-flash" : ""} ${focused ? "focus-reacting" : ""} ${media.active && media.playing ? "media-reacting" : ""} ${activity && mode === "compact" ? `live live-${activity.kind}` : ""}`} aria-label="Island Desk"
+      onMouseEnter={() => {
+        if (modeRef.current === "compact" && !activity) hover.current = setTimeout(() => {
+          if (modeRef.current === "compact") api?.mode("preview");
+        }, 180);
+      }}
+      onMouseLeave={() => clearTimeout(hover.current ?? undefined)}
+      onFocus={() => { if (mode === "preview") api?.previewFocus(true); }}
+      onBlur={event => { if (mode === "preview" && !event.currentTarget.contains(event.relatedTarget)) api?.previewFocus(false); }}>
       {activity && (mode === "compact" || activity.kind === "windows") && <div className={`live-card ${mode !== "compact" ? "live-overlay" : ""} ${activityLeaving ? "live-leaving" : ""}`} key={activity.title + activity.text}>
         <div className="live-announcement" role="status" aria-live="polite">
           <span className="live-ring">{activity.icon ? <img src={activity.icon} alt=""/> : <Icon name={activity.kind === "music" ? "music" : activity.kind === "timer" ? "focus" : activity.kind === "reminder" ? "alarm" : activity.kind === "connected" ? "check" : "notes"} size={17}/>}</span>
@@ -132,17 +155,17 @@ export default function App() {
         {activity.kind === "music" && <span className="signal music active" aria-hidden="true"><i/><i/><i/><i/></span>}
         <button className="live-action" onClick={() => openActivity(activity)} aria-label={activity.kind === "windows" ? "Dismiss Windows notification" : "Open announcement"}><Icon name={activity.kind === "windows" ? "close" : "chevron"} size={17}/></button>
       </div>}
-      <button className={`compact-face ${activity && mode === "compact" ? "hidden-face" : ""}`} aria-label="Expand Island Desk" onMouseEnter={() => {
-        if (modeRef.current === "compact" && !activity) hover.current = setTimeout(() => { if (modeRef.current === "compact") api?.mode("preview"); }, 200);
-      }} onMouseLeave={() => { if (hover.current) clearTimeout(hover.current); }} onClick={() => api?.mode("expanded")} tabIndex={mode !== "compact" || !!activity ? -1 : 0}>
+      {mode !== "expanded" && <div className={`bar-strip ${activity && mode === "compact" ? "bar-announcing" : ""}`} inert={!!activity && mode === "compact"}>
+      <button className="compact-face" aria-label="Expand Island Desk" onClick={() => api?.mode("expanded")}>
         {!focused && (media.active || localSound) ? <>{media.active && media.art ? <img className="compact-art" src={media.art} alt=""/> : <span className="compact-art blank"><Icon name="music" size={13}/></span>}<span className="compact-label compact-track">{media.active ? media.title : "Device audio"}</span><span className={`signal music ${(media.active && media.playing) || localSound ? "active" : "paused"}`}><i/><i/><i/><i/></span></>
           : focused ? <><span className="signal active"><i/><i/><i/><i/></span><span className="compact-label">{store.timer.phase === "work" ? "In the flow" : "Take a breather"}</span><span className="compact-right"><Rolling text={timeText(timerMs)}/></span></>
           : <span className="pill-idle"><b>{clockLabel}</b>{weather && <><i className="pill-sep"/><span className="pill-weather"><Icon name={weatherIcon(weather)} size={15}/>{weather.temp}°</span></>}<i className={`pill-dot ${phone.connected ? "on" : ""}`} title={phone.connected ? `${phone.device} connected` : "Island Desk"}/></span>}
         <BatteryIndicator battery={battery}/>
       </button>
-      {mode === "compact" && <div className={`bar-tools ${activity ? "bar-announcing" : ""}`}>
-        <ChromeSearch report={text => announce({ kind: "connected", title: "Chrome search", text })}/>
-        <button className="bar-controls" aria-label="Open quick controls" title="Quick controls" onClick={() => api?.mode("preview")}><Icon name="settings" size={15}/></button>
+      <div className="bar-tools">
+        {api && <WifiSettings read={api.wifiStatus} open={api.openWifiSettings} report={text => announce({ kind: "windows", title: "Wi-Fi settings", text })} className="bar-wifi" compact/>}
+        <button className="bar-controls" aria-label="Open quick controls and search" title="Quick controls and search" onClick={openPreviewSearch}><Icon name="search" size={15}/></button>
+      </div>
       </div>}
       {mode === "preview" && <Preview onSettings={() => { setTab("settings"); api?.mode("expanded"); }} weather={weather} phone={phone} media={media} now={now} clock={clockLabel} date={dateLabel} tasks={store.tasks} focus={focused ? `${timeText(timerMs)} · ${store.timer.phase === "work" ? "focus" : "break"}` : ""} message={message} onOpen={() => { setTab("tasks"); api?.mode("expanded"); }}/>}
       <div className="workspace" aria-hidden={mode !== "expanded" || !!capture} inert={mode !== "expanded" || !!capture}>
@@ -349,27 +372,43 @@ const priorityRank = { high: 0, medium: 1, low: 2 } as const;
 function Preview({ onSettings, weather, phone, media, now, clock, date, tasks, focus, message, onOpen }: { onSettings: () => void; weather: Weather | null; phone: PhoneFeed; media: MediaState; now: number; clock: string; date: string; tasks: Task[]; focus: string; message: (text: string) => void; onOpen: () => void }) {
   const pending = tasks.filter(task => !task.done).sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999") || priorityRank[a.priority] - priorityRank[b.priority]);
   const today = localDate();
-  const pages = ["today", ...(media.active ? ["music"] : []), "system"] as const;
-  const [page, setPage] = useState(0), previousPage = useRef(0), pageDirectionRef = useRef<"forward" | "back">("forward");
-  if (previousPage.current !== page) { pageDirectionRef.current = page > previousPage.current ? "forward" : "back"; previousPage.current = page; }
-  const pageDirection = pageDirectionRef.current;
-  const current = pages[Math.min(page, pages.length - 1)];
+  const pages = media.active ? ["today", "music", "system"] as const : ["today", "system"] as const;
+  const labels = { today: "Today", music: "Media", system: "System" };
+  const [page, setPage] = useState<keyof typeof labels>("today");
+  const current = page === "music" && !media.active ? "today" : page;
   const wheel = useRef(0);
-  const onWheel = (event: React.WheelEvent) => { if (Date.now() - wheel.current < 380 || Math.abs(event.deltaY) < 8) return; wheel.current = Date.now(); setPage(p => Math.max(0, Math.min(pages.length - 1, p + (event.deltaY > 0 ? 1 : -1)))); };
-  const dots = <div className="page-dots" role="tablist" aria-label="Island pages">{pages.map((name, index) => <button key={name} role="tab" aria-selected={current === name} aria-label={name} className={current === name ? "on" : ""} onClick={() => setPage(index)}/>)}</div>;
-  if (current === "music" && media.active) return <div key="music" className={`preview-body page-music slide-${pageDirection}`} onWheel={onWheel}><NowPlaying media={media} now={now} message={message}/>{dots}</div>;
-  if (current === "system") return <div key="system" className={`preview-body page-system slide-${pageDirection}`} onWheel={onWheel}><SystemMonitor/>{dots}</div>;
-  return <div key="today" className={`preview-body page-today slide-${pageDirection} ${phone.connected && phone.items.length ? "with-phone" : ""}`} onWheel={onWheel}>
-    {dots}
-    {weather && <button className="preview-weather" onClick={onSettings} title="Change the weather city"><Icon name={weatherIcon(weather)} size={18}/><b>{weather.temp}°</b><span>{weather.city}</span></button>}
-    {phone.connected && phone.items.length > 0 && <div className="phone-feed"><span className="eyebrow">ON YOUR PHONE</span>{phone.items.slice(0, 3).map(item => <div className="phone-row" key={item.key}>{item.icon ? <img src={item.icon} alt=""/> : <span className="phone-dot"/>}<b>{item.title || item.app}</b><span>{item.text}</span></div>)}</div>}
-    <div className="today-clock"><strong>{clock}</strong><span>{date}</span>{focus && <em>{focus}</em>}</div>
-    {media.active ? <MusicRow media={media} message={message}/> : <button className="preview-tasks" onClick={onOpen} title="Open tasks">
-      <span className="eyebrow">{pending.length ? `${pending.length} PENDING` : "ALL CLEAR"}</span>
-      {pending.length ? pending.slice(0, 3).map(task => <span className={`preview-task ${task.priority}`} key={task.id}><i/>{task.text}{task.due && <small className={task.due < today ? "late" : ""}>{task.due === today ? "Today" : task.due < today ? "Overdue" : task.due.slice(5)}</small>}</span>) : <span className="preview-task none">Nothing waiting on you.</span>}
-      {pending.length > 3 && <small className="more">+{pending.length - 3} more</small>}
-    </button>}
-    <QuickControls report={message}/>
+  const onWheel = (event: React.WheelEvent) => {
+    if (Date.now() - wheel.current < 380 || Math.abs(event.deltaY) < 8) return;
+    const index = pages.findIndex(name => name === current);
+    wheel.current = Date.now();
+    setPage(pages[Math.max(0, Math.min(pages.length - 1, index + Math.sign(event.deltaY)))]);
+  };
+  return <div className="island-preview-panel">
+    <div className="preview-toolbar">
+      <ChromeSearch/>
+      <button className="preview-settings" onClick={onSettings} aria-label="Open Island Desk settings" title="Island Desk settings"><Icon name="settings" size={17}/></button>
+    </div>
+    <nav className="preview-tabs" aria-label="Island views" onWheel={onWheel}>
+      {pages.map(name => <button type="button" key={name} aria-current={current === name ? "page" : undefined} onClick={() => setPage(name)}>{labels[name]}</button>)}
+    </nav>
+    {current === "music" && media.active && <NowPlaying media={media} now={now} message={message}/>}
+    {current === "system" && <SystemMonitor/>}
+    {current === "today" && <div className="preview-today">
+      <div className="preview-summary">
+        <div className="today-clock"><strong>{clock}</strong><span>{date}</span>{focus && <em>{focus}</em>}</div>
+        {weather && <button className="summary-weather" onClick={onSettings} title="Change the weather city">
+          <Icon name={weatherIcon(weather)} size={20}/><b>{weather.temp}°</b><span>{weather.city}</span>
+        </button>}
+      </div>
+      {media.active && <MusicRow media={media} message={message}/>}
+      {phone.connected && phone.items.length > 0 && <div className="phone-feed"><span className="eyebrow">Phone notifications</span>{phone.items.slice(0, 3).map(item => <div className="phone-row" key={item.key}>{item.icon ? <img src={item.icon} alt=""/> : <span className="phone-dot"/>}<b>{item.title || item.app}</b><span>{item.text}</span></div>)}</div>}
+      <button className="preview-tasks" onClick={onOpen} title="Open tasks">
+        <span className="preview-task-heading"><b>Tasks</b><Icon name="chevron" size={15}/></span>
+        {pending.length ? pending.slice(0, 3).map(task => <span className="preview-task" key={task.id}><span>{task.text}</span>{task.due && <small className={task.due < today ? "late" : ""}>{task.due === today ? "Today" : task.due < today ? "Overdue" : task.due.slice(5)}</small>}</span>) : <span className="preview-task none">No pending tasks</span>}
+        {pending.length > 3 && <small className="more">+{pending.length - 3} more</small>}
+      </button>
+      <QuickControls/>
+    </div>}
   </div>;
 }
 

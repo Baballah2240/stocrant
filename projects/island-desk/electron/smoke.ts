@@ -79,8 +79,8 @@ export async function runSmoke(window: BrowserWindow, state: State, setMode: (m:
   const compact = state().rect.width * state().rect.height;
   results.clickThrough = state().ignoring;
   const area = screen.getDisplayMatching(window.getBounds()).workArea;
-  results.floatingSearchBar = state().rect.height <= 36 && window.getBounds().y - area.y === 5 &&
-    await window.webContents.executeJavaScript("!!document.querySelector('input[aria-label=\"Search in Chrome\"]')");
+  results.floatingBar = state().rect.height <= 36 && window.getBounds().y - area.y === 5 &&
+    await window.webContents.executeJavaScript("!!document.querySelector('.bar-wifi') && !document.querySelector('.chrome-search')");
   const battery = await window.webContents.executeJavaScript("window.island.battery()");
   results.nativeBatteryValid = battery === null || (Number.isInteger(battery.level) && battery.level >= 0 && battery.level <= 100 && typeof battery.charging === "boolean" && typeof battery.onAC === "boolean");
   window.webContents.send("desktop-event", { type: "battery", battery: { level: 45, charging: true, onAC: true } }); await wait(150);
@@ -92,7 +92,15 @@ export async function runSmoke(window: BrowserWindow, state: State, setMode: (m:
   window.webContents.send("desktop-event", { type: "battery", battery });
   const volume = await window.webContents.executeJavaScript("window.island.volume()");
   results.nativeVolumeValid = volume === null || (Number.isInteger(volume) && volume >= 0 && volume <= 100);
-  setMode("preview"); await wait(120);
+  window.focus(); window.webContents.focus();
+  await window.webContents.executeJavaScript("document.querySelector('.bar-strip').closest('.island').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))");
+  await wait(240);
+  results.hoverSearch = state().mode === "preview" &&
+    await window.webContents.executeJavaScript("!!document.querySelector('input[aria-label=\"Search in Chrome\"]')");
+  await window.webContents.executeJavaScript("document.querySelector('.bar-controls')?.click()");
+  await wait(450);
+  results.previewKeepsSearchFocus = state().mode === "preview" &&
+    await window.webContents.executeJavaScript("document.activeElement === document.querySelector('.chrome-search input')");
   results.quickControlsVisible = await window.webContents.executeJavaScript(`(() => {
     const light = document.querySelector('input[aria-label="Screen brightness"]');
     const volume = document.querySelector('input[aria-label="Output volume"]');
@@ -139,7 +147,7 @@ export async function runSmoke(window: BrowserWindow, state: State, setMode: (m:
   results.lightAppearance = await window.webContents.executeJavaScript(`(() => {
     const style = getComputedStyle(document.querySelector(".island"));
     return document.documentElement.dataset.appearance === "light" &&
-      style.color === "rgb(42, 28, 61)" && style.backgroundImage.includes("gradient") &&
+      style.color === "rgb(26, 26, 26)" && style.backgroundImage.includes("gradient") &&
       style.boxShadow.includes("inset");
   })()`);
   if(process.env.ISLAND_DESK_QA_SCREENSHOT)writeFileSync(process.env.ISLAND_DESK_QA_SCREENSHOT,(await window.webContents.capturePage()).toPNG());
@@ -183,7 +191,7 @@ export async function runSmoke(window: BrowserWindow, state: State, setMode: (m:
   await window.webContents.executeJavaScript("window.island.settings({alwaysOnTop:false})");setMode("preview");await wait(200);results.floatOffRespected=!window.isAlwaysOnTop();setMode("expanded");
   await window.webContents.executeJavaScript("window.island.settings({alwaysOnTop:true})");await wait(200);results.floatOnRestored=window.isAlwaysOnTop();
   await window.webContents.executeJavaScript("window.dispatchEvent(new Event('island-local-music'))");await wait(60);results.localMusicMotion=await window.webContents.executeJavaScript("document.querySelector('.island').classList.contains('ok-flash')");
-  await window.webContents.executeJavaScript("window.island.timer('toggle')");await wait(80);results.focusMotion=await window.webContents.executeJavaScript("document.querySelector('.island').classList.contains('focus-reacting')");const firstBars=await window.webContents.executeJavaScript("[...document.querySelectorAll('.compact-face .signal.active i')].map(n=>getComputedStyle(n).transform).join('|')");await wait(170);const secondBars=await window.webContents.executeJavaScript("[...document.querySelectorAll('.compact-face .signal.active i')].map(n=>getComputedStyle(n).transform).join('|')");results.waveformBarsMove=firstBars!==secondBars;results.islandStaysStill=await window.webContents.executeJavaScript("getComputedStyle(document.querySelector('.island')).translate==='none'");await window.webContents.executeJavaScript("window.island.timer('reset')");
+  await window.webContents.executeJavaScript("window.island.timer('toggle')");await wait(80);results.focusMotion=await window.webContents.executeJavaScript("document.querySelector('.island').classList.contains('focus-reacting')");setMode("compact");await wait(80);const firstBars=await window.webContents.executeJavaScript("[...document.querySelectorAll('.compact-face .signal.active i')].map(n=>getComputedStyle(n).transform).join('|')");await wait(170);const secondBars=await window.webContents.executeJavaScript("[...document.querySelectorAll('.compact-face .signal.active i')].map(n=>getComputedStyle(n).transform).join('|')");results.waveformBarsMove=firstBars!==secondBars;results.islandStaysStill=await window.webContents.executeJavaScript("getComputedStyle(document.querySelector('.island')).translate==='none'");setMode("expanded");await window.webContents.executeJavaScript("window.island.timer('reset')");
   await window.webContents.executeJavaScript("window.island.hide()");await wait(45);results.smoothHide=window.isVisible()&&window.getOpacity()>0&&window.getOpacity()<1;await wait(220);results.hideCompletes=!window.isVisible()&&window.getOpacity()===1;setMode("expanded");await wait(400);
   Object.assign(results, await translationSmoke(window));
   const dims = () => BrowserWindow.getAllWindows().filter(w => w !== window && w.webContents.getURL().includes("blur.html") && w.isVisible());
