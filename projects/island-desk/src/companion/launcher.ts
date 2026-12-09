@@ -10,6 +10,8 @@ interface LauncherPlugin {
   launch(options: { packageName: string; activity: string }): Promise<void>;
   isDefaultLauncher(): Promise<{ value: boolean }>;
   openHomeSettings(): Promise<void>;
+  wifiStatus(): Promise<{ connected: boolean }>;
+  openWifiSettings(): Promise<void>;
   openAppInfo(options: { packageName: string }): Promise<void>;
   getAlarms(): Promise<AlarmList>;
   saveAlarm(options: { alarm: Alarm }): Promise<AlarmList>;

@@ -1,3 +1,4 @@
+import { WifiSettings } from "../WifiSettings";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { App as NativeApp } from "@capacitor/app";
 import { Icon, type IconName } from "../icons";
@@ -145,19 +146,27 @@ function AppDrawer({ open, close }: { open: boolean; close: () => void }) {
 const ago = (time: number, now: number) => { const m = Math.max(0, Math.round((now - time) / 60000)); if (m < 1) return "now"; if (m < 60) return `${m}m`; const h = Math.round(m / 60); return h < 24 ? `${h}h` : `${Math.round(h / 24)}d`; };
 const isMail = (n: PhoneNotification) => n.category === "email" || /(\.gm$|email|mail|outlook|yahoo|proton|spark|bluemail)/i.test(n.packageName);
 
+const readWifi = () => Launcher.wifiStatus().then(result => result.connected);
+const openWifi = () => Launcher.openWifiSettings();
+const clockFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", hour12: true });
+
 function LauncherHome({ state, now, openAlarms, openTasks, openNote, say }: { state: State; now: number; openAlarms: () => void; openTasks: () => void; openNote: (id: string) => void; say: (text: string) => void }) {
   const date = new Date(now), alarms = useAlarms();
-  const hh = String(date.getHours()).padStart(2, "0"), mm = String(date.getMinutes()).padStart(2, "0");
+  const parts = clockFormat.formatToParts(date);
+  const hh = parts.find(part => part.type === "hour")?.value;
+  const mm = parts.find(part => part.type === "minute")?.value;
+  const period = parts.find(part => part.type === "dayPeriod")?.value;
   const today = localDate(date), rankP = { high: 0, medium: 1, low: 2 };
   const pending = state.tasks.filter(task => !task.done && (!task.due || task.due <= today)).sort((a, b) => rankP[a.priority] - rankP[b.priority]).slice(0, 4);
   const pinned = state.notes.filter(note => note.pinned).slice(0, 2);
   return <div className="home-modern">
     <section className="mc">
-      <div className="mc-time" aria-label={`${hh}:${mm}`}><span>{hh}</span><span className={`mc-colon ${date.getSeconds() % 2 ? "dim" : ""}`}>:</span><span className="mc-min">{mm}</span></div>
+      <div className="mc-time" aria-label={clockFormat.format(date)}><span>{hh}</span><span className={`mc-colon ${date.getSeconds() % 2 ? "dim" : ""}`}>:</span><span className="mc-min">{mm}</span><small className="mc-period">{period}</small></div>
       <div className="mc-seconds" aria-hidden="true"><i style={{ transform: `scaleX(${(date.getSeconds() + date.getMilliseconds() / 1000) / 60})` }}/></div>
       <div className="mc-chips">
+        <WifiSettings read={readWifi} open={openWifi} report={say} className="chip wifi-chip"/>
         <span className="chip">{new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(date)}<b>{new Intl.DateTimeFormat(undefined, { day: "numeric", month: "long" }).format(date)}</b></span>
-        <button className="chip" onClick={openAlarms}><Icon name="alarm" size={14}/>{alarms.next > 0 ? <>{new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }).format(alarms.next)}<b>in {until(alarms.next - now)}</b></> : <b>No alarm</b>}</button>
+        <button className="chip" onClick={openAlarms}><Icon name="alarm" size={14}/>{alarms.next > 0 ? <>{clockFormat.format(alarms.next)}<b>in {until(alarms.next - now)}</b></> : <b>No alarm</b>}</button>
         {state.timer.running && <button className="chip live" onClick={openAlarms}><Icon name="play" size={13}/>{state.timer.phase === "work" ? "Focus" : "Break"}<b>{timeText(remaining(state.timer, now))}</b></button>}
       </div>
     </section>
@@ -270,15 +279,17 @@ function SettingsSheet({ keepAwake, setKeepAwake, status, pairing, onPair, close
 function ClockView({ state, now, run, openAlarms }: { state: State; now: number; run: Run; openAlarms: () => void }) {
   const alarms = useAlarms();
   const date = new Date(now);
-  const hm = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
+  const parts = clockFormat.formatToParts(date);
+  const hm = parts.filter(part => part.type !== "dayPeriod").map(part => part.value).join("").trim();
+  const period = parts.find(part => part.type === "dayPeriod")?.value;
   const seconds = String(date.getSeconds()).padStart(2, "0");
   const rank = { high: 0, medium: 1, low: 2 }, today = localDate(date), pending = state.tasks.filter(task => !task.done && (!task.due || task.due <= today)).sort((a, b) => rank[a.priority] - rank[b.priority]).slice(0, 4);
   const pinned = state.notes.filter(note => note.pinned).slice(0, 2);
   return <div className="clock-view">
-    <div className="big-clock"><span>{hm}</span><small>{seconds}</small></div>
+    <div className="big-clock" aria-label={clockFormat.format(date)}><span>{hm}</span><small>{seconds} {period}</small></div>
     <div className="clock-date">{new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(date)}</div>
     {isLauncher && state.timer.running && <button className="next-alarm focus-chip" onClick={openAlarms}><Icon name="play" size={14}/>{state.timer.phase === "work" ? "Focus" : "Break"} <b>{timeText(remaining(state.timer, now))}</b></button>}
-    {isLauncher && <button className="next-alarm" onClick={openAlarms}><Icon name="alarm" size={16}/>{alarms.next > 0 ? <>Alarm {new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }).format(alarms.next)} <span className="muted">· in {until(alarms.next - now)}</span></> : <span className="muted">No alarm set</span>}</button>}
+    {isLauncher && <button className="next-alarm" onClick={openAlarms}><Icon name="alarm" size={16}/>{alarms.next > 0 ? <>Alarm {clockFormat.format(alarms.next)} <span className="muted">· in {until(alarms.next - now)}</span></> : <span className="muted">No alarm set</span>}</button>}
     {state.media.active && <MiniPlayer media={state.media} run={run} compact={!isLauncher}/>}
     <div className="clock-cards">
       <div className="c-card"><span className="eyebrow">{pending.length ? "TODAY" : "ALL CLEAR"}</span>{pending.length ? pending.map(task => <p key={task.id} className={`prio ${task.priority}`}><i/>{task.text}</p>) : <p className="muted">Nothing waiting on you.</p>}</div>
@@ -424,6 +435,7 @@ function LauncherLink() {
 const dayNames = ["S", "M", "T", "W", "T", "F", "S"], dayFull = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const until = (ms: number) => { const m = Math.max(1, Math.round(ms / 60000)), h = Math.floor(m / 60); return h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : h ? `${h} h ${m % 60} min` : `${m} min`; };
 const repeatText = (days: number[]) => { const set = [...days].sort(); if (!set.length) return "Once"; if (set.length === 7) return "Every day"; if (set.join() === "1,2,3,4,5") return "Weekdays"; if (set.join() === "0,6") return "Weekends"; return set.map(d => dayFull[d]).join(" "); };
+const alarmClock = ({ hour, minute }: Alarm) => clockFormat.format(new Date(2000, 0, 1, hour, minute));
 const two = (n: number) => String(n).padStart(2, "0");
 
 function useAlarms() {
@@ -450,13 +462,13 @@ function AlarmsView({ now, say }: { now: number; say: (text: string) => void }) 
   return <>
     <p className="muted alarm-next">{next > 0 ? `Next alarm in ${until(next - now)}` : "No alarms on."}</p>
     {sorted.map(alarm => <div key={alarm.id} className={`c-card alarm ${alarm.enabled ? "" : "off"}`}>
-      <button className="alarm-main" onClick={() => setEditing(alarm)}><b>{two(alarm.hour)}:{two(alarm.minute)}</b><span>{alarm.label || "Alarm"} · {repeatText(alarm.days)}</span></button>
-      <input type="checkbox" role="switch" aria-label={`Alarm ${two(alarm.hour)}:${two(alarm.minute)} on`} checked={alarm.enabled} onChange={event => void save({ ...alarm, enabled: event.target.checked }).catch(error => say(error.message))}/>
+      <button className="alarm-main" onClick={() => setEditing(alarm)}><b>{alarmClock(alarm)}</b><span>{alarm.label || "Alarm"} · {repeatText(alarm.days)}</span></button>
+      <input type="checkbox" role="switch" aria-label={`Alarm ${alarmClock(alarm)} on`} checked={alarm.enabled} onChange={event => void save({ ...alarm, enabled: event.target.checked }).catch(error => say(error.message))}/>
     </div>)}
     {!alarms.length && <p className="muted center-text">No alarms yet. Tap + to add one.</p>}
     <button className="round fab" aria-label="Add alarm" onClick={() => setEditing(fresh())}><Icon name="plus" size={24}/></button>
     {editing && <AlarmEditor alarm={editing} isNew={!alarms.some(a => a.id === editing.id)} close={() => setEditing(null)} say={say}
-      save={async alarm => { try { await save(alarm); setEditing(null); say(`Alarm set for ${two(alarm.hour)}:${two(alarm.minute)}.`); } catch (error) { say((error as Error).message); } }}
+      save={async alarm => { try { await save(alarm); setEditing(null); say(`Alarm set for ${alarmClock(alarm)}.`); } catch (error) { say((error as Error).message); } }}
       remove={async id => { setList(await Launcher.deleteAlarm({ id })); setEditing(null); }}/>}
   </>;
 }

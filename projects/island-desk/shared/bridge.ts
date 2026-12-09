@@ -31,6 +31,8 @@ export interface DesktopBridge {
   open(shortcut: Shortcut): Promise<void>;
   openData(): Promise<void>;
   display(): Promise<DisplayState>;
+  wifiStatus(): Promise<boolean | null>;
+  openWifiSettings(): Promise<void>;
   setDisplay(patch: Partial<{ brightness: number; nightLight: boolean }>): Promise<DisplayState>;
   hide(): void;
   quit(): void;

@@ -8,6 +8,9 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.provider.Settings;
 import android.util.Base64;
@@ -51,6 +54,37 @@ public class LauncherPlugin extends Plugin {
     @Override public void load() { active = this; }
     /** Called by NotifyListener; the page then asks for the fresh list. */
     static void notificationsChanged() { LauncherPlugin plugin = active; if (plugin != null) plugin.notifyListeners("notificationsChanged", new JSObject()); }
+
+    @PluginMethod
+    public void wifiStatus(PluginCall call) {
+        ConnectivityManager manager = getContext().getSystemService(ConnectivityManager.class);
+        if (manager == null) {
+            call.reject("Network service unavailable.");
+            return;
+        }
+        boolean connected = false;
+        for (Network network : manager.getAllNetworks()) {
+            NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
+            if (capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
+                connected = true;
+                break;
+            }
+        }
+        JSObject result = new JSObject();
+        result.put("connected", connected);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void openWifiSettings(PluginCall call) {
+        try {
+            getActivity().startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
+            call.resolve();
+        } catch (android.content.ActivityNotFoundException error) {
+            call.reject("Wi-Fi settings unavailable.");
+        }
+    }
 
     @PluginMethod
     public void listApps(PluginCall call) {

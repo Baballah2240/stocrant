@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("island", {
   saveCapture: (kind: string, text: string) => invoke("capture-save", kind, text), cancelCapture: () => ipcRenderer.send("capture-cancel"),
   mode: (mode: string) => ipcRenderer.send("mode", mode), geometry: (rect: unknown) => ipcRenderer.send("geometry", rect),
   timer: (action: string) => invoke("timer", action), backupExport: () => invoke("export"), backupImport: () => invoke("import"),
+  wifiStatus: () => invoke("wifi-status"), openWifiSettings: () => invoke("wifi-settings"),
   pick: (kind: string) => invoke("pick", kind), open: (shortcut: unknown) => invoke("open", shortcut), openData: () => invoke("open-data"), display: () => invoke("display-get"), setDisplay: (patch: unknown) => invoke("display-set", patch),
   stickyOpen: (id: string, at?: unknown) => invoke("sticky-open", id, at), stickyClose: (id: string) => invoke("sticky-close", id), notePatch: (id: string, patch: unknown) => invoke("note-patch", id, patch),
   media: () => invoke("media-get"), phone: () => invoke("phone-get"), weather: () => invoke("weather-get"), watchStats: (on: boolean) => ipcRenderer.send("stats-watch", on), mediaCommand: (command: string) => invoke("media-command", command),

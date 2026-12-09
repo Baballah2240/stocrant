@@ -12,7 +12,7 @@ import { watchStats, stopStats } from "./stats.js";
 import { fetchWeather } from "./weather.js";
 import { startMedia, stopMedia, mediaCommand, media } from "./media.js";
 import { spotlight, resetOverlays, prepareOverlays } from "./dim.js";
-import { getBattery, getBrightness, setBrightness, getNightLight, setNightLight } from "./system.js";
+import { getBattery, getBrightness, setBrightness, getNightLight, setNightLight, getWifiStatus } from "./system.js";
 import type { CaptureKind, ContentPatch, DesktopEvent, PhoneFeed, PhoneItem, Weather } from "../shared/bridge.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -253,6 +253,8 @@ function installIpc() {
   ipcMain.on("stats-watch", (event, on) => { trust(event); watchStats(on === true, stats => emit({ type: "stats", stats })); });
   handle("media-command", (command: string) => mediaCommand(command));
   handle("display-get", () => displayState);
+  handle("wifi-status", getWifiStatus);
+  handle("wifi-settings", () => shell.openExternal("ms-settings:network-wifi"));
   handle("display-set", async (patch: { brightness?: unknown; nightLight?: unknown }) => {
     if (typeof patch?.brightness === "number" && Number.isFinite(patch.brightness)) await setBrightness(patch.brightness);
     if (typeof patch?.nightLight === "boolean") await setNightLight(patch.nightLight);

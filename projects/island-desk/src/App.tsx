@@ -1,4 +1,5 @@
 import { BatteryIndicator, useBattery } from "./Battery";
+import { WifiSettings } from "./WifiSettings";
 import Atmosphere from './Atmosphere';
 import { Translation, useTranslation } from "./Translation";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
@@ -102,7 +103,7 @@ export default function App() {
   useEffect(()=>{const react=(event:Event)=>{celebrate();announce({kind:"music",title:(event as CustomEvent<{title?:string}>).detail?.title || "Local music",text:"Audio reactions are ready."});};window.addEventListener("island-local-music",react);return()=>window.removeEventListener("island-local-music",react);},[]);
   const timerMs = remaining(store.timer, now);
   const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" }).format(now);
-  const clockLabel = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
+  const clockLabel = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", hour12: true }).format(now);
   const focused = store.timer.running;
   const timerRequest = (action: "toggle" | "reset" | "skip" | "work" | "break") => { void api.timer(action).then(timer => { setStore(current => ({ ...current, timer })); if (action === "toggle" && timer.running) celebrate(); }).catch(error => message(error.message)); };
   // Decide the slide direction once, when the tab changes, so clock re-renders cannot flip it.
@@ -279,7 +280,8 @@ function Preferences({ settings, snapshot, update, message }: { settings: Settin
         <button className="settings-action" onClick={() => void update({ offsetX: 0, offsetY: 16, scale: 1, displayId: null })}><Icon name="reset" size={14}/>Reset placement</button>
       </section>
       <section className="settings-card" aria-labelledby="connection-settings">
-        <h2 id="connection-settings">Weather & phone</h2>
+        <h2 id="connection-settings">Wi-Fi, weather & phone</h2>
+        <WifiSettings read={api.wifiStatus} open={api.openWifiSettings} report={message} className="settings-action"/>
         <label className="setting-field">Weather city
           <input placeholder="Automatic" defaultValue={settings.weatherCity} maxLength={80} onBlur={event => { if (event.target.value.trim() !== settings.weatherCity) void update({ weatherCity: event.target.value.trim() }); }} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}/>
           <small>Leave blank to use your time zone. Weather by Open-Meteo.</small>

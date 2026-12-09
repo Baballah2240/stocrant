@@ -31,7 +31,7 @@ h2{margin:0;font-size:28px;letter-spacing:-.02em}
 .text{display:flex;align-items:center;gap:4px;color:var(--mint);font-size:15px;padding:8px 0}
 
 .clock-view{display:flex;flex-direction:column;align-items:center;padding-top:6vh}
-.big-clock{display:flex;align-items:flex-start;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:-.04em;line-height:1}.big-clock span{font-size:min(30vw,190px)}.big-clock small{font-size:min(7vw,44px);color:var(--muted);margin:min(3vw,20px) 0 0 6px}
+.big-clock{display:flex;align-items:flex-start;font-weight:200;font-variant-numeric:tabular-nums;letter-spacing:-.04em;line-height:1}.big-clock span{font-size:min(30vw,190px)}.big-clock small{white-space:nowrap;font-size:min(5vw,32px);color:var(--muted);margin:min(3vw,20px) 0 0 6px}
 .clock-date{color:var(--muted);font-size:17px;margin:10px 0 24px}
 .clock-cards{width:100%;max-width:520px}
 .prio{display:flex;align-items:center;gap:10px}.prio i{width:8px;height:8px;border-radius:50%;background:var(--mint);flex:none}.prio.high i{background:var(--red)}.prio.medium i{background:var(--lavender)}
@@ -219,6 +219,8 @@ input[role=switch]{appearance:none;-webkit-appearance:none;width:52px;height:32p
 .mc-time{display:flex;align-items:baseline;font-weight:250;font-size:min(46vh,17vw);line-height:.86;letter-spacing:-.06em;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff 30%,#9a9aa6);-webkit-background-clip:text;background-clip:text;color:transparent}
 .mc-colon{margin:0 -.02em;transition:opacity .35s}.mc-colon.dim{opacity:.25}
 .mc-min{font-weight:150}
+.mc-period{font-size:clamp(12px,2vw,24px);font-weight:600;margin-inline-start:.35em;letter-spacing:normal}
+.mc-chips .wifi-chip{min-height:48px;border-radius:24px}
 .mc-seconds{height:2px;width:min(100%,520px);background:#1d1d23;border-radius:2px;overflow:hidden}.mc-seconds i{display:block;height:100%;background:var(--mint);transform-origin:left;transition:transform .25s linear}
 .mc-chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 13px;border-radius:16px;background:#121216;border:1px solid #22222a;color:#a4a4ae;font-size:12.5px;white-space:nowrap}
@@ -246,7 +248,7 @@ input[role=switch]{appearance:none;-webkit-appearance:none;width:52px;height:32p
 /* Clock: plain white thin digits (gradient text renders badly in Android WebView), kept inside its column. */
 .home-modern{grid-template-rows:minmax(0,1fr);overflow:hidden}
 .mc{min-height:0;overflow:hidden;justify-content:center}
-.mc-time{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#f4f4f7;-webkit-text-fill-color:#f4f4f7;font-weight:200;font-size:min(34vh,13.5vw);line-height:1;letter-spacing:-.01em;white-space:nowrap}
+.mc-time{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#f4f4f7;-webkit-text-fill-color:#f4f4f7;font-weight:200;font-size:min(32vh,12vw);line-height:1;letter-spacing:-.01em;white-space:nowrap}
 .mc-min{font-weight:200;color:#b9b9c2;-webkit-text-fill-color:#b9b9c2}
 .mc-colon{display:inline-block;width:.32em;text-align:center}
 /* Older Android WebViews have no dvh: size the home from vh so the feed scrolls instead of stretching the page. */

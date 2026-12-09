@@ -1,5 +1,10 @@
 # Mobile updates
 
+## Wi-Fi and clock
+
+- The Android launcher home shows Wi-Fi connection status and opens Android Wi-Fi settings.
+- The launcher and phone companion display the clock in 12-hour format with AM/PM.
+
 ## Reliability fixes
 
 - Cancel pending note saves on deletion and flush edits when leaving the editor.

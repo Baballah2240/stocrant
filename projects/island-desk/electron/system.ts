@@ -7,6 +7,14 @@ const NIGHT_KEY = ["HKCU", "Software", "Microsoft", "Windows", "CurrentVersion",
 const ps = async (script: string) => (await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 8000 })).stdout.trim();
 
 let batteryRead: Promise<BatteryState | null> | null = null;
+export async function getWifiStatus(): Promise<boolean | null> {
+  if (process.platform !== "win32") return null;
+  try {
+    const result = await ps(`[bool]([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object { $_.NetworkInterfaceType -eq 'Wireless80211' -and $_.OperationalStatus -eq 'Up' }) | ConvertTo-Json -Compress`);
+    return result === "true" ? true : result === "false" ? false : null;
+  } catch { return null; }
+}
+
 /** Read Windows power status without opening a console or changing system settings. */
 export function getBattery(): Promise<BatteryState | null> {
   if (process.platform !== "win32") return Promise.resolve(null);
