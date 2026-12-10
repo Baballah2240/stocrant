@@ -18,9 +18,10 @@ export default function App() {
   const battery = useBattery();
   const [store, setStore] = useState<Store>(defaults), [snapshot, setSnapshot] = useState<Snapshot | null>(null), [mode, setMode] = useState<Mode>("compact"), [tab, setTab] = useState<Tab>("notes"), [now, setNow] = useState(Date.now()), [toast, setToast] = useState(""), [saved, setSaved] = useState(true), [ready, setReady] = useState(false), [media, setMedia] = useState<MediaState>({ active: false }), [phone, setPhone] = useState<PhoneFeed>({ connected: false, device: "", items: [], at: 0 }), [activity, setActivity] = useState<Activity | null>(null), [weather, setWeather] = useState<Weather | null>(null);
   const [activityLeaving, setActivityLeaving] = useState(false);
+  const [previewClosing, setPreviewClosing] = useState(false);
   const [localSound,setLocalSound]=useState(false);
   useEffect(()=>{const changed=(e:Event)=>setLocalSound(Boolean((e as CustomEvent<{active:boolean}>).detail?.active));window.addEventListener("island-audio-state",changed);return()=>window.removeEventListener("island-audio-state",changed);},[]);
-  const activityQueue = useRef<Activity[]>([]), activityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activityQueue = useRef<Activity[]>([]), activityTimer = useRef<ReturnType<typeof setTimeout> | null>(null), previewExitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Live island: show one announcement at a time for a few seconds, then the next. */
   function announce(next: Activity) {
     activityQueue.current.push(next); if (activityQueue.current.length > 4) activityQueue.current.shift();
@@ -55,7 +56,19 @@ export default function App() {
     if (!api) { setToast("Open Island Desk with the desktop launcher, not in a browser."); return; }
     const dispose = api.onEvent(event => {
       if (event.type === "mode") {
-        setMode(event.mode);
+        if (previewExitTimer.current) { clearTimeout(previewExitTimer.current); previewExitTimer.current = null; }
+        const reduceMotion = storeRef.current.settings.reducedMotion || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (event.mode === "compact" && modeRef.current === "preview" && !reduceMotion) {
+          setPreviewClosing(true);
+          previewExitTimer.current = setTimeout(() => {
+            previewExitTimer.current = null;
+            setPreviewClosing(false);
+            setMode("compact");
+          }, 150);
+        } else {
+          setPreviewClosing(false);
+          setMode(event.mode);
+        }
         if (event.mode !== "expanded") setCapture(null);
       }
       if (event.type === "capture") setCapture(event.kind);
@@ -73,7 +86,7 @@ export default function App() {
     void api.phone().then(setPhone).catch(() => undefined);
     void api.weather().then(setWeather).catch(() => undefined);
     const clock = setInterval(() => setNow(Date.now()), 250);
-    return () => { dispose(); clearInterval(clock); clearTimeout(activityTimer.current ?? undefined); activityTimer.current = null; activityQueue.current = []; };
+    return () => { dispose(); clearInterval(clock); clearTimeout(activityTimer.current ?? undefined); clearTimeout(previewExitTimer.current ?? undefined); activityTimer.current = null; previewExitTimer.current = null; activityQueue.current = []; };
   }, []);
   useEffect(() => {
     let frame = 0, last = 0;
@@ -138,8 +151,15 @@ export default function App() {
     }
   }
   return <main className={`canvas ${store.settings.reducedMotion ? "reduce-motion" : ""}`} style={{ "--scale": store.settings.scale } as CSSProperties}>
-    <div className={`island-wrap wrap-${mode}`}><i className="ear left" aria-hidden="true"/><i className="ear right" aria-hidden="true"/><section ref={island} className={`island ${mode} ${capture ? "capturing" : ""} ${ok ? "ok-flash" : ""} ${focused ? "focus-reacting" : ""} ${media.active && media.playing ? "media-reacting" : ""} ${activity && mode === "compact" ? `live live-${activity.kind}` : ""}`} aria-label="Island Desk"
+    <div className={`island-wrap wrap-${mode}`}><i className="ear left" aria-hidden="true"/><i className="ear right" aria-hidden="true"/><section ref={island} className={`island ${mode} ${previewClosing ? "preview-closing" : ""} ${capture ? "capturing" : ""} ${ok ? "ok-flash" : ""} ${focused ? "focus-reacting" : ""} ${media.active && media.playing ? "media-reacting" : ""} ${activity && mode === "compact" ? `live live-${activity.kind}` : ""}`} aria-label="Island Desk"
       onMouseEnter={() => {
+        if (previewClosing && modeRef.current === "preview") {
+          clearTimeout(previewExitTimer.current ?? undefined);
+          previewExitTimer.current = null;
+          setPreviewClosing(false);
+          api?.mode("preview");
+          return;
+        }
         if (modeRef.current === "compact" && !activity) hover.current = setTimeout(() => {
           if (modeRef.current === "compact") api?.mode("preview");
         }, 180);

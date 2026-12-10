@@ -611,8 +611,11 @@ button,input,select,textarea{font-family:var(--font-body)}
 .island-preview-panel {
   display: grid; gap: 10px; max-height: calc((100vh - 36px) / var(--scale)); overflow: auto;
   padding: 12px 14px 15px; border-top: 1px solid var(--clay-edge);
-  animation: appear var(--t-fast) var(--ease-out) both;
+  animation: preview-open 180ms var(--ease-out) both;
 }
+.island.preview-closing .island-preview-panel { animation: preview-close 150ms var(--ease-in) both; pointer-events: none; }
+@keyframes preview-open { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes preview-close { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-8px); } }
 .preview-toolbar { display: flex; align-items: flex-start; gap: 8px; }
 .preview-settings { width: 34px; height: 34px; }
 .chrome-search-field { flex: 1; min-width: 0; }
