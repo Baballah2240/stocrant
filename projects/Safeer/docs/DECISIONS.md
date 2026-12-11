@@ -221,3 +221,6 @@ Owner requested a minimal Booking/Driver app bar with a centered localized Safee
 
 ## Operations overview layout and booking byte limits - 2026-11-13
 Improve the transport workspace dashboard to an operations overview: date-aware metric cards (Departures today, Passengers booked, Boarded, Needs attention) and a Today's departures section with a Create trip action. Connect the workspace with the booking space: the staff/preview sidebar links to the marketplace and the marketplace drawer links to Staff sign in. Return a specific bilingual JSON error (REQUEST_TOO_LARGE) with HTTP 413 for oversized booking payloads instead of a plain-text message. No schema, financial policy, role grant, or hosting change. Validate with npm test, npm run build and npm run check:docs.
+
+## 2026-12-11 - Safeer logo reference refinement
+D64: Match the supplied Safeer app badge reference more closely: navy rounded-square field, white front-facing passenger bus and open circular route, slim orange curve, tapered white road and bold upright Safeer wordmark. Use the full mark for launcher icons and documents; use the symbol-only version where the app header is too small for the wordmark.

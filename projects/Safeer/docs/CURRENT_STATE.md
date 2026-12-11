@@ -1,8 +1,8 @@
-# Current state - read this first
+﻿# Current state - read this first
 
-## Front-facing Safeer logo - D63, 2026-12-11
+## Safeer reference logo refinement - D64, 2026-12-11
 
-The current reference-led logo uses a rounded navy tile, white front-facing bus and route arc, orange road sweep, and white Safeer wordmark. Updated full/vector marks are applied to the shared website, Android and both iOS launchers/headers; the Arabic introduction PDF is regenerated with this version. Next native version is 0.16.5/16500. Source assets and PDF are ready, but package builds still need cached Android Gradle dependencies and macOS/Xcode. No app was deployed or installed.
+The refined reference-matched logo uses a rounded navy tile, white front-facing bus and open route arc, slim orange sweep, tapered white road and upright Safeer wordmark. The full logo is used by Android and both iOS launchers and the Arabic introduction PDF; a symbol-only mark is used by the website and iOS header. Next native version is 0.16.5/16500. Source assets and PDF are ready, but package builds still need cached Android Gradle dependencies and macOS/Xcode. No app was deployed or installed.
 
 ## Safeer Express brand rollout - D62, 2026-12-11
 

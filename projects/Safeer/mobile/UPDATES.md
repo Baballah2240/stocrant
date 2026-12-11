@@ -207,3 +207,8 @@ Add the responsive bilingual Luggage section, printable QR tags, a luggage field
 - Booking and Driver show localized Safeer centered beside the menu button, without the floating header panel.
 - Branded loading includes screen-reader status and reduced-motion support.
 - Shared changes require a website update; no phone installation is claimed.
+
+## 2026-12-11 - Safeer logo reference refinement (D64)
+- Rework the Safeer logo to match the supplied navy app badge reference with the front-facing bus, open white route ring, slim orange sweep, tapered road and upright wordmark.
+- Apply the full logo to Android and iOS launcher icons and the Arabic overview PDF; retain a symbol-only mark for the website and native iOS header.
+- Source assets are synchronized. Native packages were not rebuilt or installed.

@@ -1,4 +1,7 @@
-# Changelog
+﻿# Changelog## Safeer reference logo refinement - D64 / 0.16.5 / 16500
+
+Refine the logo to follow the supplied app-badge image: gradient navy rounded tile, white front-facing coach and open ring, slim orange route, tapered white road and upright white Safeer wordmark. Use the full logo in Android/iOS launchers and the Arabic intro PDF, with a symbol-only website and small-header mark. No service behavior or business rules change. App packages were not rebuilt or installed.
+
 
 ## Front-facing Safeer logo revision - D63 / 0.16.5 / 16500
 
@@ -113,11 +116,11 @@ Correct connection-specific proxy header forwarding in both directions. Regressi
 Add Super Administrator platform overview/global collection reporting, company/user/role/audit navigation, bilingual public notice and scoped in-app notifications with idempotent read receipts. Append migration 0014 with three RLS tables, fixed least-privilege functions, transactional capture and posting indexes. Add Arabic/English shared responsive screens and driver inbox link. Correct desktop filter specificity and UTC snapshot formatting after visual review. Existing money rules, tenant-role copies and accounts remain unchanged. Final evidence is recorded in [current state](CURRENT_STATE.md) and [Section 14](archive/SECTION_14_PLATFORM.md). Stop before Section 15.
 
 
-## 0.14.0 — 2026-11-03 — Section 13 (D37)
+## 0.14.0 â€” 2026-11-03 â€” Section 13 (D37)
 
 Section 13 is complete. Safeer runs locally at 0.14.0 with all thirteen migrations applied. All 118 automated checks passed (15 unit/server and 103 native PostgreSQL), including scoped read-only financial access and a 20,002-movement pagination/export-limit fixture. Source and built Finance browser workflows passed 16 layouts each. The private backup matched 1532 files and passed a protected restore/start/stop check; the existing account, settings and 49 legacy tables passed integrity comparisons. Existing financial rules are unchanged. See [financial reports](workflows/FINANCIAL_REPORTS.md) and [Section 13](archive/SECTION_13_FINANCE.md). Stop before Section 14.
 
-## 0.13.0 — 2026-11-03 — Section 12 (D36)
+## 0.13.0 â€” 2026-11-03 â€” Section 12 (D36)
 
 Section 12 is complete. The local app runs 0.13.0 with all twelve migrations applied and the original account/settings preserved. It adds the owner-approved responsive driver workspace, assigned-trip manifests, printed ticket QRs, separate verification/boarding, journey events and incidents. All 109 automated checks passed (13 unit/server and 96 native PostgreSQL). Source and built driver workflows passed 32 language/theme/viewport combinations; the built station regression passed another 32. The private backup matched 1512 files, passed a protected restore/start/stop check, and the upgraded account/credentials/settings and 45 legacy tables passed integrity comparisons. Flutter remains deferred. See [driver workflow](workflows/DRIVER_BOARDING.md) and [Section 12](archive/SECTION_12_BOARDING.md). Stop before Section 13. Earlier per-section entries retain historical results.
 

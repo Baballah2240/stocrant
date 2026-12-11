@@ -1,23 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 640 640" role="img" aria-labelledby="title desc">
-<title id="title">Safeer</title><desc id="desc">A front-facing passenger bus inside a circular route, above a sweeping road and the Safeer wordmark.</desc>
-<rect width="640" height="640" rx="84" fill="#063B78"/>
-<!-- Circular route -->
-<path d="M218 310 C202 250 222 156 299 141 C376 125 432 193 422 300" fill="none" stroke="#FFFFFF" stroke-width="19" stroke-linecap="round"/>
-<!-- Orange road edge -->
-<path d="M151 403 C222 358 283 342 344 326 C395 312 435 286 457 252" fill="none" stroke="#FF8500" stroke-width="13" stroke-linecap="round"/>
-<!-- Front-facing bus -->
-<path d="M255 207 Q255 180 282 178 L358 178 Q385 180 385 207 L385 304 Q385 327 363 330 L277 330 Q255 327 255 304 Z" fill="#FFFFFF"/>
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="t d">
+<title id="t">Safeer</title><desc id="d">White front-facing bus in a circular route above an orange and white road on a navy app tile.</desc>
+<defs>
+ <linearGradient id="navy" x1="0" y1="0" x2=".78" y2="1"><stop stop-color="#0753A8"/><stop offset=".42" stop-color="#063B78"/><stop offset="1" stop-color="#001A3F"/></linearGradient>
+ <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#063B78"/><stop offset="1" stop-color="#001C46"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="18"/><feOffset dy="15"/><feComponentTransfer><feFuncA type="linear" slope=".22"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <clipPath id="tile"><rect x="64" y="128" width="896" height="826" rx="218"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="#fff"/>
+<g filter="url(#shadow)"><rect x="64" y="128" width="896" height="826" rx="218" fill="url(#navy)"/></g>
+<!-- Open circular route -->
+<path d="M399 600 A205 205 0 1 1 721 492" fill="none" stroke="#fff" stroke-width="43" stroke-linecap="round"/>
+<!-- Orange route sweep, ending in a crisp point -->
+<path d="M252 660 C368 590 516 532 674 490 C737 475 784 455 816 430" fill="none" stroke="#FF8500" stroke-width="19" stroke-linecap="round"/>
+<!-- Front-facing coach -->
+<g transform="translate(112 82) scale(.78)"><path d="M390 381 Q390 351 421 347 Q512 335 603 347 Q634 351 634 381 L634 518 Q634 548 605 552 L419 552 Q390 548 390 518Z" fill="#fff"/>
+<!-- Windshield -->
+<path d="M414 385 Q414 371 430 369 Q512 359 594 369 Q610 371 610 385 L610 452 L414 452Z" fill="url(#glass)"/>
+<!-- windshield separation -->
+<path d="M512 372V450" stroke="#fff" stroke-width="9"/>
 <!-- Mirrors -->
-<path d="M255 209 L238 204 Q229 205 229 216 L229 237 Q230 246 242 246 L255 239 M385 209 L402 204 Q411 205 411 216 L411 237 Q410 246 398 246 L385 239" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-<!-- Windscreen -->
-<path d="M273 202 Q273 194 284 193 L356 193 Q367 194 367 202 L367 246 L273 246 Z" fill="#063B78"/>
-<path d="M320 197 L320 245" fill="none" stroke="#FFFFFF" stroke-width="5"/>
-<!-- Lights and bumper -->
-<circle cx="282" cy="278" r="10" fill="#063B78"/><circle cx="358" cy="278" r="10" fill="#063B78"/>
-<path d="M280 306 Q320 315 360 306" fill="none" stroke="#063B78" stroke-width="7" stroke-linecap="round"/>
-<!-- White road ribbon -->
-<path d="M242 442 C286 390 349 333 417 310 L430 322 C372 340 321 394 279 454 Z" fill="#FFFFFF"/>
-<path d="M276 412 L291 394 M301 385 L316 370 M329 356 L345 342 M358 334 L375 322" fill="none" stroke="#063B78" stroke-width="5" stroke-linecap="round"/>
+<path d="M390 392L370 388Q360 389 359 400V433Q360 444 390 446 M634 392L654 388Q664 389 665 400V433Q664 444 634 446" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- front lights and bumper -->
+<circle cx="430" cy="490" r="15" fill="#063B78"/><circle cx="594" cy="490" r="15" fill="#063B78"/>
+<path d="M428 526Q512 540 596 526" fill="none" stroke="#063B78" stroke-width="10" stroke-linecap="round"/></g>
+<!-- White road ribbon and simple navy lane markers -->
+<path d="M760 478 C658 514 565 595 488 673 L438 722 Q424 736 412 724 Q403 713 416 699 L475 642 C554 560 656 491 760 478Z" fill="#fff"/>
+<path d="M700 510L680 522 670 533 689 521ZM635 554L615 571 602 584 622 568ZM570 605L550 625 535 641 555 622ZM507 661L488 681 472 696 492 677ZM448 711L432 727 420 734 439 717Z" fill="#063B78"/>
 <!-- Wordmark -->
-<text x="320" y="550" text-anchor="middle" fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-size="94" font-weight="800" font-style="italic" letter-spacing="-2">Safeer</text>
+<text x="512" y="868" text-anchor="middle" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="210" font-weight="700" letter-spacing="-8">Safeer</text>
 </svg>
