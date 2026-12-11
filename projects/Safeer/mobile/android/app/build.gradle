@@ -9,12 +9,12 @@ if (uploadFile.exists()) uploadFile.withInputStream { upload.load(it) }
 
 android {
     namespace 'sd.safeer.mobile'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         minSdk 26
-        targetSdk 35
-        versionCode 16200
-        versionName '0.16.2'
+        targetSdk 36
+        versionCode 16400
+        versionName '0.16.4'
     }
     buildFeatures { buildConfig true }
     signingConfigs {

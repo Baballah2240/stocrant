@@ -18,8 +18,8 @@ const candidates=[process.env.JAVA_HOME,...(existsSync(jdks)?readdirSync(jdks).m
 const javaHome=candidates.find(p=>existsSync(join(p,'bin/java.exe'))&&existsSync(join(p,'release'))&&/JAVA_VERSION="(?:17|21)(?:\.|")/.test(readFileSync(join(p,'release'),'utf8')));
 if(!javaHome)fail('Set JAVA_HOME to a compatible JDK 17 or 21.');
 const origin_=origin.origin,sdk=process.env.ANDROID_HOME||process.env.ANDROID_SDK_ROOT||join(process.env.LOCALAPPDATA||'','Android/Sdk');
-if(!existsSync(join(sdk,'platforms/android-35/android.jar')))fail('Install Android SDK platform 35 first.');
-const r=spawnSync(process.env.ComSpec||'cmd.exe',['/d','/c','gradlew.bat','--offline','--no-daemon','-PsafeerOrigin='+origin_,'-PsafeerUploadProperties='+properties,'bundleDriverRelease','bundleBookingRelease','lintDriverRelease','lintBookingRelease'],{cwd:android,windowsHide:true,stdio:'inherit',env:{...process.env,JAVA_HOME:javaHome,ANDROID_HOME:sdk}});
+if(!existsSync(join(sdk,'platforms/android-36/android.jar')))fail('Install Android SDK platform 36 first.');
+const r=spawnSync(process.env.ComSpec||'cmd.exe',['/d','/c','.\\gradlew.bat','--offline','--no-daemon','-PsafeerOrigin='+origin_,'-PsafeerUploadProperties='+properties,'bundleDriverRelease','bundleBookingRelease','lintDriverRelease','lintBookingRelease'],{cwd:android,windowsHide:true,stdio:'inherit',env:{...process.env,JAVA_HOME:javaHome,ANDROID_HOME:sdk}});
 if(r.status!==0)process.exit(r.status??1);
 const out=join(here,'releases/play');mkdirSync(out,{recursive:true});
 const version=(readFileSync(join(android,'app/build.gradle'),'utf8').match(/versionCode (\d+)/)||[])[1];

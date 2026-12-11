@@ -1,5 +1,13 @@
 # Changelog
 
+## Safeer Express logo rollout - D62 / 0.16.4 / 16400
+
+Apply the approved navy/orange bus-and-motion logo across the shared website mark, Android launcher vector and both iOS launcher icons/native header. Re-export the Arabic intro PDF with the same full logo. Separate Booking/Driver IDs and workflows are retained. No backend or financial behavior change. Android packaging is blocked by the uncached AGP dependency in offline mode; iOS archiving requires macOS/Xcode.
+
+## 0.16.3 - iOS app foundation and Play target update (D61)
+
+Create separate Safeer Driver and Safeer Booking iOS Xcode targets with native connection status, retry, back and share controls; restrict embedded navigation to the HTTPS Safeer origin. Update Android Play compilation/target API to 36 and AGP 8.9.1. Add current store preparation notes. No store submission, signing credential, hosting, account-deletion backend or business/API change. iOS compilation requires macOS/Xcode and App Review 4.2 plus in-app deletion remain release blockers; see [App Store preparation](../mobile/APP_STORE.md).
+
 ## Operations overview layout - 2026-11-13
 Transport workspace dashboard improved to an operations overview with date-aware metric cards (Departures today, Passengers booked, Boarded, Needs attention) and a Today's departures section with Create trip action. Booking endpoint returns a specific REQUEST_TOO_LARGE JSON error on HTTP 413 for oversized payloads.
 

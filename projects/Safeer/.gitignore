@@ -18,3 +18,11 @@ mobile/android/**/build/
 mobile/android/local.properties
 mobile/android/*.jks
 mobile/android/*.keystore
+mobile/ios/**/xcuserdata/
+mobile/ios/**/DerivedData/
+mobile/ios/**/*.xcuserstate
+mobile/ios/**/*.xcarchive/
+mobile/ios/**/*.ipa
+mobile/ios/**/*.mobileprovision
+mobile/ios/**/*.p12
+.DS_Store

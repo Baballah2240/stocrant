@@ -1,5 +1,13 @@
 # Decisions
 
+## 2026-12-11 - Safeer Express brand rollout
+
+D62: The owner approves the new Safeer Express logo (deep navy #063B78, orange #FF8500 and white; front-side passenger bus, orange motion arc/speed lines and exact Safeer wordmark) for every Safeer app. Use the full logo in the shared web brand and introductory PDF; use the simplified mark/full wordmark where platform launcher constraints require. Carry the branding consistently through both Booking and Driver Android/iOS apps, preserving their separate package IDs, routes and behavior. Commit only this approved Safeer branding work and its required D61 release-preparation files; leave unrelated existing changes and untracked data untouched. Do not submit or publish apps.
+
+## 2026-12-11 - App Store preparation and iOS clients
+
+D61: The owner authorizes preparing the existing Safeer Driver and Safeer Booking clients for Google Play/App Store distribution and creating matching iOS apps. Keep two distinct app identities and existing /driver and /marketplace entry points, sharing the existing Safeer web application and server authority. Update Android Play build compatibility and guidance for current requirements; create iOS Xcode targets and release configuration without credentials. Keep service/data local and intact; do not submit to either store, create developer accounts, provision signing secrets, or deploy hosting. Document platform/tooling and legal/review prerequisites and any policy risk of the shared web shell.
+
 ## 2026-11-09 - Online app download and update notice
 
 D60: The owner chooses to make the Baballah2240/Safeer repository public so signed APKs can be attached to public GitHub releases (tag v<versionName>), and asks for a website Download button plus an in-app update notice. npm run mobile:save writes src/app-release.js (version, URLs, SHA-256, size) from the signed website build; APKs stay out of Git. The installed app appends SafeerApp/<versionCode> (<flavor>) to its user agent; the shared page shows an Update notice when that code is older, a Get-the-app notice in Android browsers, and a Download item in the Booking/Driver drawers outside the up-to-date app. The app opens only https://github.com/Baballah2240/Safeer/releases/ links, in the phone browser, so Android installs the update over the same signing key. A pre-publication scan found no keys, tokens or real personal data in tracked Safeer files; the owner-approved support email is already public. Making the repository public and creating the release are owner actions on GitHub.

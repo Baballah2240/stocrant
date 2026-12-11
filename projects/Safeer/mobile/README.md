@@ -29,7 +29,7 @@ Debug builds require the running computer/server and USB tunnel. Hosted release 
 
 ## Build, save and install
 
-Install Android SDK platform/build tools 35, platform-tools/adb, Gradle 8.14.3 and compatible JDK 17 or 21. Windows build.mjs uses JAVA_HOME or a compatible cached Gradle JDK; it rejects the installed JDK 25 for this Gradle version. Pinned AGP 8.7.2/Gradle dependencies must already be cached because the build runs offline. On a new build computer, provision those trusted tools/dependencies before running it.
+Install Android SDK platform/build tools 36, platform-tools/adb, Gradle 8.14.3 and compatible JDK 17 or 21. Windows build.mjs uses JAVA_HOME or a compatible cached Gradle JDK; it rejects the installed JDK 25 for this Gradle version. Pinned AGP 8.9.1/Gradle dependencies must already be cached because the build runs offline. On a new build computer, provision those trusted tools/dependencies before running it.
 
     npm.cmd run mobile:build
     npm.cmd run mobile:save
@@ -37,6 +37,6 @@ Install Android SDK platform/build tools 35, platform-tools/adb, Gradle 8.14.3 a
 
 Build runs both debug variants and Android lint. Save writes both APKs, individual SHA-256 sidecars and latest.json into ignored mobile/releases/. Install validates saved checksums, selects exactly one authorized physical USB phone, restores the local tunnel, installs both APKs with replacement preserving existing app data, and checks installed versions. It refuses checksum mismatch, ambiguous devices, an unavailable server or unexpected packages. A signature conflict stops installation; do not uninstall an existing app just to bypass it without preserving its local booking keys.
 
-Keep the debug signing key in the private Android user directory to preserve update compatibility. It is never source-controlled. Production signing, current store target/API requirements, Play distribution and secure remote delivery are separate work. Android lint has zero errors; known warnings are the pinned target 35 and the API 33 back-navigation attribute ignored on older devices. Gradle/API deprecation notices remain with the pinned toolchain.
+Keep the debug signing key in the private Android user directory to preserve update compatibility. It is never source-controlled. Production signing and Play submission steps are listed in [PLAY_STORE.md](PLAY_STORE.md). Store releases require the current API/toolchain and a publicly reachable HTTPS service. Android lint has zero errors; known warnings are the pinned target 36 and the API 33 back-navigation attribute ignored on older devices. Gradle/API deprecation notices remain with the pinned toolchain.
 
 WebView allows only its fixed build origin: USB loopback for debug, configured HTTPS for hosted release. Other hosts, file/content access, mixed content, third-party cookies and native JS bridges are disabled. Cloud/device transfer excludes app data on Android 12+, with backup disabled on earlier versions too. JavaScript/DOM storage are required by the shared app, and existing server CSP/CSRF/Host controls remain intact. No credentials are embedded. See the official [Android WebView guide](https://developer.android.com/develop/ui/views/layout/webapps/webview) and [ADB guide](https://developer.android.com/tools/adb).

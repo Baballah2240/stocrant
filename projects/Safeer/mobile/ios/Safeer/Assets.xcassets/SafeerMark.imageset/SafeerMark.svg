@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 460" role="img" aria-labelledby="title desc">
+  <title id="title">Safeer</title>
+  <desc id="desc">Navy passenger bus with orange motion arc and speed marks.</desc>
+  <rect width="540" height="460" rx="42" fill="#fff"/>
+  <path d="M126 177 C218 74 417 66 516 165" fill="none" stroke="#FF8500" stroke-width="15" stroke-linecap="round"/>
+  <path d="M34 273 104 253 103 262 34 283Z M23 309 100 297 100 306 23 319Z M39 345 103 342 103 351 39 355Z" fill="#FF8500"/>
+  <path d="M104 342 108 263 109 236 136 222 314 161 338 152 363 164 477 220 497 230 501 255 511 321 514 345 490 353 148 386 128 388 115 372 108 362Z" fill="#063B78"/>
+  <path d="m139 238 162-55 20-6 14 10 14 49-207 55Z M358 187l99 45 15 6 4 17 5 30-106 13-27-60Z" fill="#fff"/>
+  <path d="m202 216 11 56m54-78 13 61m48-70 13 54m69-28 15 81m-60-102 25 108" fill="none" stroke="#063B78" stroke-width="8" stroke-linecap="round"/>
+  <path d="m139 309 341-8 4 12-347 15Z" fill="#fff"/>
+  <path d="m378 315 115-9 4 15-117 11Z M151 331l200-10" fill="none" stroke="#FF8500" stroke-width="5" stroke-linecap="round"/>
+  <path d="m489 271 13-2 3 17-14 2Z" fill="#fff"/>
+  <g fill="#063B78" stroke="#fff" stroke-width="5">
+    <circle cx="178" cy="376" r="27"/><circle cx="438" cy="354" r="27"/>
+  </g>
+  <g fill="#fff"><circle cx="178" cy="376" r="12"/><circle cx="438" cy="354" r="12"/></g>
+  <g fill="#FF8500"><circle cx="178" cy="376" r="5"/><circle cx="438" cy="354" r="5"/></g>
+</svg>

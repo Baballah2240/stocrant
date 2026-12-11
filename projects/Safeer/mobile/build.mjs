@@ -17,6 +17,6 @@ const javaHome=candidates.find(p=>existsSync(join(p,'bin/java.exe'))&&existsSync
 if(process.platform!=='win32')throw Error('Use mobile/android/gradlew assembleDriverDebug assembleBookingDebug on your Android build environment.');
 if(!javaHome)throw Error('Set JAVA_HOME to a compatible JDK 17 or 21.');
 const sdk=process.env.ANDROID_HOME||process.env.ANDROID_SDK_ROOT||join(process.env.LOCALAPPDATA||'','Android/Sdk');
-if(!existsSync(join(sdk,'platforms/android-35/android.jar')))throw Error('Install Android SDK platform 35 first.');
+if(!existsSync(join(sdk,'platforms/android-36/android.jar')))throw Error('Install Android SDK platform 36 first.');
 const r=spawnSync(join(javaHome,'bin/java.exe'),['-classpath',join(android,'gradle/wrapper/gradle-wrapper.jar'),'org.gradle.wrapper.GradleWrapperMain','--offline','--no-daemon',...tasks],{cwd:android,windowsHide:true,stdio:'inherit',env:{...process.env,DEBUG:'',JAVA_HOME:javaHome,ANDROID_HOME:resolve(sdk)}});
 process.exitCode=r.status??1;
