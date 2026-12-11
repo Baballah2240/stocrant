@@ -13,8 +13,8 @@ android {
     defaultConfig {
         minSdk 26
         targetSdk 36
-        versionCode 16400
-        versionName '0.16.4'
+        versionCode 16500
+        versionName '0.16.5'
     }
     buildFeatures { buildConfig true }
     signingConfigs {

@@ -1,5 +1,9 @@
 # Decisions
 
+## 2026-12-11 - Safeer front-bus logo revision
+
+D63: The owner supplies a new Safeer logo reference and replaces D62's side-view bus treatment with a forward-facing white bus, circular route arc, swept orange/white road mark, white "Safeer" wordmark and deep navy rounded-square field. Preserve the flat vector style and #063B78/#FF8500/#FFFFFF palette; omit photographic mockups, shadows and dimensional effects. Replace the logo consistently in the shared website, Android and iOS Driver/Booking apps, and regenerate the Arabic introduction PDF. Set the next native build version to 0.16.5/16500. Keep separate app identities, business behavior, existing unrelated changes and publishing boundaries; commit only the approved brand update and its required source assets/docs.
+
 ## 2026-12-11 - Safeer Express brand rollout
 
 D62: The owner approves the new Safeer Express logo (deep navy #063B78, orange #FF8500 and white; front-side passenger bus, orange motion arc/speed lines and exact Safeer wordmark) for every Safeer app. Use the full logo in the shared web brand and introductory PDF; use the simplified mark/full wordmark where platform launcher constraints require. Carry the branding consistently through both Booking and Driver Android/iOS apps, preserving their separate package IDs, routes and behavior. Commit only this approved Safeer branding work and its required D61 release-preparation files; leave unrelated existing changes and untracked data untouched. Do not submit or publish apps.

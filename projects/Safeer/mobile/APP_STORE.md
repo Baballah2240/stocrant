@@ -11,7 +11,7 @@ The SwiftUI shell provides a native connection indicator, retry, back navigation
 
 ## Build on a Mac
 
-This repository does not include an iOS build machine. Open `Safeer.xcodeproj` in Xcode on macOS, select the `Safeer Driver` or `Safeer Booking` scheme, choose a simulator to develop, then select a generic iOS device and Archive for distribution. The shared schemes are committed with the project. Use marketing version 0.16.4 and build 16400 for the initial archive; increment the build number for every upload. Current App Store Connect uploads require a build made with Xcode 26 or later. Set the Apple team and signing in Xcode using the owner's developer account; do not put certificates, provisioning profiles, API keys or passwords in this repository. App Store Connect needs a matching app record for each bundle ID before upload.
+This repository does not include an iOS build machine. Open `Safeer.xcodeproj` in Xcode on macOS, select the `Safeer Driver` or `Safeer Booking` scheme, choose a simulator to develop, then select a generic iOS device and Archive for distribution. The shared schemes are committed with the project. Use marketing version 0.16.5 and build 16500 for the initial archive; increment the build number for every upload. Current App Store Connect uploads require a build made with Xcode 26 or later. Set the Apple team and signing in Xcode using the owner's developer account; do not put certificates, provisioning profiles, API keys or passwords in this repository. App Store Connect needs a matching app record for each bundle ID before upload.
 
 ## Before submitting either app
 

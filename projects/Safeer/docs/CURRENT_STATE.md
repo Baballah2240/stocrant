@@ -1,12 +1,16 @@
 # Current state - read this first
 
+## Front-facing Safeer logo - D63, 2026-12-11
+
+The current reference-led logo uses a rounded navy tile, white front-facing bus and route arc, orange road sweep, and white Safeer wordmark. Updated full/vector marks are applied to the shared website, Android and both iOS launchers/headers; the Arabic introduction PDF is regenerated with this version. Next native version is 0.16.5/16500. Source assets and PDF are ready, but package builds still need cached Android Gradle dependencies and macOS/Xcode. No app was deployed or installed.
+
 ## Safeer Express brand rollout - D62, 2026-12-11
 
 The approved navy/orange Safeer Express mark now appears in the shared website brand and Android launcher vector; the full logo is used for both iOS launcher icons, with the mark in the native iOS header. The updated PDF intro uses the same full logo. Next native build version is 0.16.4/16400. No mobile package could be rebuilt here: the Android release dependency is not cached for the offline build, and this host has no Xcode. Existing web/app behavior and server rules are unchanged. See [logo](../output/branding/Safeer_Express_Logo.svg), [PDF intro](../output/pdf/Safeer_Overview_AR.pdf) and [app store preparation](../mobile/APP_STORE.md).
 
 ## Store and iOS preparation - D61, 2026-12-11
 
-The Android Play toolchain now targets API 36 with AGP 8.9.1; next store version is 0.16.4/16400. Two iOS Xcode targets are present for Safeer Driver (`sd.safeer.driver`) and Safeer Booking (`sd.safeer.booking`), using native connection/retry/navigation controls around the existing HTTPS web app. Source and store checklists are prepared, but no Android release bundle was built in this change and no iOS archive can be built on this Windows host. Apple account deletion is currently email/manager-based, and the shell may not meet App Review 4.2 minimum functionality. Legal review, in-app deletion, native product utility, Mac/Xcode build and device validation remain before submission. Nothing was uploaded or deployed. See [Apple preparation](../mobile/APP_STORE.md) and [Play steps](../mobile/PLAY_STORE.md).
+The Android Play toolchain now targets API 36 with AGP 8.9.1; next store version is 0.16.5/16500. Two iOS Xcode targets are present for Safeer Driver (`sd.safeer.driver`) and Safeer Booking (`sd.safeer.booking`), using native connection/retry/navigation controls around the existing HTTPS web app. Source and store checklists are prepared, but no Android release bundle was built in this change and no iOS archive can be built on this Windows host. Apple account deletion is currently email/manager-based, and the shell may not meet App Review 4.2 minimum functionality. Legal review, in-app deletion, native product utility, Mac/Xcode build and device validation remain before submission. Nothing was uploaded or deployed. See [Apple preparation](../mobile/APP_STORE.md) and [Play steps](../mobile/PLAY_STORE.md).
 
 ## Audit remediation - D56, 2026-11-09
 

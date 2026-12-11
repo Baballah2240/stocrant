@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 640 640" role="img" aria-labelledby="title desc"><title id="title">Safeer mark</title><desc id="desc">Front bus and road symbol for the Safeer transport app.</desc><rect width="640" height="640" rx="84" fill="#063B78"/><g transform="translate(-60 -52) scale(1.25)"><!-- Circular route -->
+<path d="M218 310 C202 250 222 156 299 141 C376 125 432 193 422 300" fill="none" stroke="#FFFFFF" stroke-width="19" stroke-linecap="round"/>
+<!-- Orange road edge -->
+<path d="M151 403 C222 358 283 342 344 326 C395 312 435 286 457 252" fill="none" stroke="#FF8500" stroke-width="13" stroke-linecap="round"/>
+<!-- Front-facing bus -->
+<path d="M255 207 Q255 180 282 178 L358 178 Q385 180 385 207 L385 304 Q385 327 363 330 L277 330 Q255 327 255 304 Z" fill="#FFFFFF"/>
+<!-- Mirrors -->
+<path d="M255 209 L238 204 Q229 205 229 216 L229 237 Q230 246 242 246 L255 239 M385 209 L402 204 Q411 205 411 216 L411 237 Q410 246 398 246 L385 239" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- Windscreen -->
+<path d="M273 202 Q273 194 284 193 L356 193 Q367 194 367 202 L367 246 L273 246 Z" fill="#063B78"/>
+<path d="M320 197 L320 245" fill="none" stroke="#FFFFFF" stroke-width="5"/>
+<!-- Lights and bumper -->
+<circle cx="282" cy="278" r="10" fill="#063B78"/><circle cx="358" cy="278" r="10" fill="#063B78"/>
+<path d="M280 306 Q320 315 360 306" fill="none" stroke="#063B78" stroke-width="7" stroke-linecap="round"/>
+<!-- White road ribbon -->
+<path d="M242 442 C286 390 349 333 417 310 L430 322 C372 340 321 394 279 454 Z" fill="#FFFFFF"/>
+<path d="M276 412 L291 394 M301 385 L316 370 M329 356 L345 342 M358 334 L375 322" fill="none" stroke="#063B78" stroke-width="5" stroke-linecap="round"/>
+</g></svg>

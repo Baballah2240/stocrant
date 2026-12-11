@@ -1,5 +1,9 @@
 # Changelog
 
+## Front-facing Safeer logo revision - D63 / 0.16.5 / 16500
+
+Replace D62's side-view bus with the supplied front-bus/circular-route logo reference: flat navy rounded tile, white bus and route, swept orange road accent and white Safeer wordmark. Update website, Android/iOS launcher and native-header assets; regenerate the PDF introduction. No service behavior or business rules change. Android packaging still needs the uncached AGP dependency in offline mode; iOS archive needs macOS/Xcode.
+
 ## Safeer Express logo rollout - D62 / 0.16.4 / 16400
 
 Apply the approved navy/orange bus-and-motion logo across the shared website mark, Android launcher vector and both iOS launcher icons/native header. Re-export the Arabic intro PDF with the same full logo. Separate Booking/Driver IDs and workflows are retained. No backend or financial behavior change. Android packaging is blocked by the uncached AGP dependency in offline mode; iOS archiving requires macOS/Xcode.

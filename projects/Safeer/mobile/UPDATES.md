@@ -1,5 +1,9 @@
 # Safeer mobile status
 
+## Front-facing Safeer logo revision - D63 / 0.16.5 / 16500
+
+Both mobile apps now use the revised rounded navy badge, front-facing bus, circular route arc and swept road mark. iOS icons use the full Safeer wordmark; Android launcher art remains simplified for small-size legibility. The website and Arabic PDF use the same revision. Next package version is 0.16.5/16500. No app package was rebuilt or installed in this environment.
+
 ## Safeer Express brand rollout - D62 / 0.16.4 / 16400
 
 Both Android apps share the new navy/orange bus launcher vector; iOS Driver and Booking use the matching full-logo launcher icon and in-app vector mark. The shared web brand artwork is also updated. Next store build version is 0.16.4/16400. Source assets are ready, but Android bundles were not rebuilt because AGP 8.9.1 is unavailable in the project's offline Gradle cache; iOS builds require macOS/Xcode. No app was installed or submitted.
