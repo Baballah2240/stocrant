@@ -8,7 +8,7 @@ A floating, Dynamic-Island-style workspace for Windows. Built with Electron, Rea
 
 Run `npm run flutter:check`, `npm run flutter:windows`, or `npm run flutter:android`. After an Android build run `npm run mobile:save` to save the APK, checksum and manifest under the ignored `mobile/releases/`. Complete setup, output paths, data import and remaining native integrations are documented in [flutter_app/MIGRATION.md](flutter_app/MIGRATION.md).
 
-This is a separately runnable migration preview, not yet a replacement for the existing system integrations or Android home-screen launcher. It preserves the original apps and workspace data.
+**Flutter is now the main app** (decided 2026-12-19). New features land there first. The Electron and Capacitor apps below keep working, with fixes only, until Flutter reaches parity; the phase plan is in [flutter_app/MIGRATION.md](flutter_app/MIGRATION.md). Flutter still keeps its own data file during the switch-over.
 
 ## Install and run (Windows 10/11)
 

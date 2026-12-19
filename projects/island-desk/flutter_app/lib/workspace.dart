@@ -8,6 +8,7 @@ import 'clay_theme.dart';
 import 'package:flutter/services.dart';
 
 import 'calculator.dart';
+import 'task_logic.dart';
 import 'workspace_store.dart';
 export 'translation_page.dart';
 
@@ -176,86 +177,239 @@ class TasksPage extends StatefulWidget {
 
 class _TasksPageState extends State<TasksPage> {
   final input = TextEditingController();
+  String filter = 'today', priority = 'medium', due = localDate(), repeat = '';
   @override
   void dispose() {
     input.dispose();
     super.dispose();
   }
 
+  WorkspaceStore get store => widget.store;
+
   void add() {
     if (input.text.trim().isEmpty) return;
-    widget.store.setRows('tasks', [
-      ...widget.store.rows('tasks'),
+    store.setRows('tasks', [
       {
-        'id': widget.store.newId(),
+        'id': store.newId(),
         'text': input.text.trim(),
         'done': false,
-        'priority': 'medium',
-        'due': '',
+        'priority': priority,
+        'due': due,
         'reminderAt': '',
+        if (repeat.isNotEmpty) 'repeat': repeat,
         'notified': false,
         'createdAt': DateTime.now().millisecondsSinceEpoch,
       },
+      ...store.rows('tasks'),
     ]);
     input.clear();
+    setState(() => repeat = '');
+  }
+
+  void replace(Map<String, dynamic> task) => store.setRows('tasks', [
+    for (final t in store.rows('tasks')) t['id'] == task['id'] ? task : t,
+  ]);
+
+  void toggle(Map<String, dynamic> task) {
+    if (task['done'] == true || task['repeat'] == null) {
+      replace({...task, 'done': task['done'] != true});
+      return;
+    }
+    final next = completeTask(task);
+    replace(next);
+    notice(context, 'Done. Next one is due ${dueLabel('${next['due']}')}.');
+  }
+
+  void delete(Map<String, dynamic> task) {
+    store.setRows('tasks', [
+      for (final t in store.rows('tasks'))
+        if (t['id'] != task['id']) t,
+    ]);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Task deleted.'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            final live = store.rows('tasks');
+            if (live.any((t) => t['id'] == task['id'])) return;
+            store.setRows('tasks', [task, ...live]);
+          },
+        ),
+      ),
+    );
+  }
+
+  String dueLabel(String value) {
+    if (value.isEmpty) return '';
+    final today = localDate();
+    if (value == today) return 'today';
+    final d = parseDate(value);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${months[d.month - 1]} ${d.day}';
+  }
+
+  Future<String?> pickDate(String current) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current.isEmpty ? DateTime.now() : parseDate(current),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    return picked == null ? null : localDate(picked);
+  }
+
+  Widget priorityMenu(String value, ValueChanged<String> onChanged) =>
+      DropdownButton<String>(
+        value: value,
+        underline: const SizedBox.shrink(),
+        items: [
+          for (final p in priorities)
+            DropdownMenuItem(value: p, child: Text('${p[0].toUpperCase()}${p.substring(1)} priority')),
+        ],
+        onChanged: (v) => v == null ? null : onChanged(v),
+      );
+
+  Widget repeatMenu(String value, ValueChanged<String> onChanged) =>
+      DropdownButton<String>(
+        value: value,
+        underline: const SizedBox.shrink(),
+        items: [
+          const DropdownMenuItem(value: '', child: Text('No repeat')),
+          for (final r in repeats)
+            DropdownMenuItem(value: r, child: Text('Repeat ${repeatLabels[r]!.toLowerCase()}')),
+        ],
+        onChanged: (v) => v == null ? null : onChanged(v),
+      );
+
+  Future<void> edit(Map<String, dynamic> task) async {
+    final text = TextEditingController(text: '${task['text']}');
+    var p = '${task['priority'] ?? 'medium'}', d = '${task['due'] ?? ''}', r = '${task['repeat'] ?? ''}';
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          title: const Text('Edit task'),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(controller: text, maxLength: 2000, decoration: const InputDecoration(labelText: 'Task')),
+                Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  priorityMenu(p, (v) => setDialog(() => p = v)),
+                  repeatMenu(r, (v) => setDialog(() => r = v)),
+                  TextButton.icon(
+                    icon: const Icon(Icons.event_outlined),
+                    label: Text(d.isEmpty ? 'No due date' : 'Due ${dueLabel(d)}'),
+                    onPressed: () async {
+                      final v = await pickDate(d);
+                      if (v != null) setDialog(() => d = v);
+                    },
+                  ),
+                  if (d.isNotEmpty)
+                    TextButton(onPressed: () => setDialog(() => d = ''), child: const Text('Clear date')),
+                ]),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (saved == true && text.text.trim().isNotEmpty) {
+      final next = {...task, 'text': text.text.trim(), 'priority': p, 'due': d};
+      if (r.isEmpty) {
+        next.remove('repeat');
+      } else {
+        next['repeat'] = r;
+      }
+      replace(next);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    text.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final tasks = widget.store.rows('tasks');
+    final all = store.rows('tasks'), today = localDate();
+    final tasks = visibleTasks(all, filter, today);
+    final open = all.where((t) => t['done'] != true).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        heading('One thing at a time.', 'Your tasks, without the noise.'),
+        heading('One thing at a time.', '${all.length - open} complete · $open to go'),
         Row(
           children: [
             Expanded(
               child: TextField(
                 controller: input,
-                maxLength: 1000,
-                decoration: const InputDecoration(
-                  labelText: 'Add a task',
-                  counterText: '',
-                ),
+                maxLength: 2000,
+                decoration: const InputDecoration(labelText: 'Add a task', counterText: ''),
                 onSubmitted: (_) => add(),
               ),
             ),
             const SizedBox(width: 12),
-            IconButton.filled(
-              tooltip: 'Add task',
-              onPressed: add,
-              icon: const Icon(Icons.add),
-            ),
+            IconButton.filled(tooltip: 'Add task', onPressed: add, icon: const Icon(Icons.add)),
           ],
         ),
-        const SizedBox(height: 18),
+        Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          priorityMenu(priority, (v) => setState(() => priority = v)),
+          repeatMenu(repeat, (v) => setState(() => repeat = v)),
+          TextButton.icon(
+            icon: const Icon(Icons.event_outlined),
+            label: Text(due.isEmpty ? 'No due date' : 'Due ${dueLabel(due)}'),
+            onPressed: () async {
+              final v = await pickDate(due);
+              if (v != null) setState(() => due = v);
+            },
+          ),
+        ]),
+        const SizedBox(height: 8),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'today', label: Text('Today')),
+            ButtonSegment(value: 'all', label: Text('All')),
+            ButtonSegment(value: 'done', label: Text('Completed')),
+          ],
+          selected: {filter},
+          onSelectionChanged: (v) => setState(() => filter = v.first),
+        ),
+        const SizedBox(height: 14),
         Expanded(
           child: tasks.isEmpty
-              ? const Center(
-                  child: Text('A clear list. A little breathing room.'),
-                )
+              ? Center(child: Text(filter == 'done' ? 'Your completed tasks will collect here.' : 'A clear list. A little breathing room.'))
               : ListView.builder(
                   itemCount: tasks.length,
-                  itemBuilder: (context, i) => ClayCard(
-                    child: CheckboxListTile(
-                      value: tasks[i]['done'] == true,
-                      onChanged: (v) {
-                        tasks[i]['done'] = v;
-                        widget.store.setRows('tasks', tasks);
-                      },
-                      title: Text(
-                        '${tasks[i]['text']}',
-                        style: TextStyle(
-                          decoration: tasks[i]['done'] == true
-                              ? TextDecoration.lineThrough
-                              : null,
+                  itemBuilder: (context, i) {
+                    final task = tasks[i], done = task['done'] == true, due = '${task['due'] ?? ''}';
+                    final late = !done && due.isNotEmpty && due.compareTo(today) < 0;
+                    final repeat = task['repeat'];
+                    return ClayCard(
+                      child: ListTile(
+                        leading: Checkbox(value: done, onChanged: (_) => toggle(task)),
+                        title: Text('${task['text']}', style: TextStyle(decoration: done ? TextDecoration.lineThrough : null)),
+                        subtitle: Text(
+                          [
+                            '${task['priority'] ?? 'medium'}',
+                            if (due.isNotEmpty) late ? 'Overdue · ${dueLabel(due)}' : 'Due ${dueLabel(due)}',
+                            if (repeat is String && repeatLabels.containsKey(repeat)) '↻ ${repeatLabels[repeat]}',
+                          ].join(' · '),
+                          style: TextStyle(color: late ? Colors.red.shade400 : null),
+                        ),
+                        onTap: () => edit(task),
+                        trailing: IconButton(
+                          tooltip: 'Delete task',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => delete(task),
                         ),
                       ),
-                      subtitle: '${tasks[i]['due'] ?? ''}'.isEmpty
-                          ? null
-                          : Text('${tasks[i]['due']}'),
-                    ),
-                  ),
+                    );
+                  },
                 ),
         ),
       ],

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Flutter is now the main app.** Migration phases are listed in `flutter_app/MIGRATION.md`; Electron and Capacitor get fixes only until each phase reaches parity.
+- Flutter 0.11.0: tasks gain priority, due dates, Today/All/Completed views, editing, repeating (daily, weekdays, weekly, monthly, same rules as desktop) and Undo on delete.
+
 - Deleting a note, task or shortcut shows an **Undo** button in the message for a few seconds. Undo brings the item back without touching edits made since.
 - Tasks can repeat daily, on weekdays, weekly or monthly. Completing one moves it to its next date (never into the past) and moves a one-off reminder with it. Works the same when ticked on the phone, and repeats are kept in backups.
 

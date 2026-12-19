@@ -1,5 +1,20 @@
 # Island Desk Flutter workspace
 
+**Decision (2026-12-19): Flutter is the main Island Desk app going forward.** New features are built here first. The Electron (Windows) and Capacitor (Android launcher) apps stay in service, receiving fixes only, until each phase below reaches parity. Then the old app for that platform is retired.
+
+## Migration phases
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Workspace parity: tasks with priority, due date, Today/All/Completed, repeat, edit, delete with Undo; notes delete with Undo | Done in 0.11.0 |
+| 2 | Shared data: open the live `island-desk.json` (not a copy) with a single-writer lock, so both apps can't overwrite each other during the switch-over | Next |
+| 3 | Reminders and notifications: Windows toasts, Android alarms and the ringing screen, weekday reminders | Planned |
+| 4 | Phone sync: the pairing code/QR and the local-network sync protocol (`shared/sync.ts`, `shared/actions.ts`) ported to Dart | Planned |
+| 5 | Windows island: pill at the top edge, hover preview, click-through, tray, global shortcuts and quick capture | Planned |
+| 6 | Windows extras: sticky notes on the desktop, now playing, hardware monitor, brightness, Night Light, focus blur | Planned |
+| 7 | Android home screen: launcher role, app drawer, Wi-Fi status | Planned |
+| 8 | Retire Electron and Capacitor; Flutter takes over the `studio.islanddesk` IDs and installer | Planned |
+
 Windows and Android share `lib/`. Start on **Translate** so Arabic/English translation is visible immediately. Wide windows use a navigation rail; narrow windows use a drawer. Text direction follows the selected language, and drafts survive navigation without being written to disk.
 
 ## Build and verify

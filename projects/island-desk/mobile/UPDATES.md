@@ -1,5 +1,10 @@
 # Mobile updates
 
+## Flutter becomes the main app (0.11.0)
+
+- The Flutter app is now the main Island Desk app; the Android launcher keeps working with fixes only until Flutter replaces it.
+- Flutter tasks: priority, due dates, Today/All/Completed, edit, repeat and Undo on delete.
+
 ## Repeating tasks
 
 - Ticking a repeating task on the phone moves it to its next date instead of closing it. The task list shows a ↻ badge with how often it repeats.
