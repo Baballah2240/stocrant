@@ -1,24 +1,279 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The desk palette, matching the Electron island (src/style.css, src/tokens.css):
-/// near-black panels, quiet grey text, mint and lavender accents.
-const deskBackground = Color(0xff09090b);
-const deskPanel = Color(0xff141416);
-const deskRaised = Color(0xff1d1d23);
-const deskBorder = Color(0xff28282c);
-const deskLine = Color(0xff222225);
-const deskText = Color(0xfff4f4f6);
-const deskSoft = Color(0xffb5b5bb);
-const deskLavender = Color(0xffdac7ff);
-
-// Older names, still used across the pages.
-const clayBase = deskBackground;
+/// Clay palette, from the desktop island's tokens (src/tokens.css): violet clay surfaces with
+/// soft highlights and shadows, mint for actions, lilac for selection, peach for warmth.
+const clayBase = Color(0xff27223f);
 const clayMint = Color(0xffb6ebd4);
-const clayMuted = Color(0xff888891);
+const clayMuted = Color(0xffd3c5e1);
+const clayText = Color(0xfffcf4ff);
+const clayInk = Color(0xff2a1c3d);
+const clayMintInk = Color(0xff16372c);
+const clayLilac = Color(0xffdac7ff);
+const clayPeach = Color(0xffffcdb8);
+const clayDanger = Color(0xffffbcb5);
+const clayWell = Color(0xff302840);
+const clayEdge = Color(0x64a597bf);
+const clayFaint = Color(0xffb3a5c6); // quieter text
+const clayFocus = Color(0xfff2d49f);
+
+// Names used by older code.
+const deskBackground = clayBase;
+const deskPanel = clayWell;
+const deskRaised = Color(0xff3c3355);
+const deskBorder = clayEdge;
+const deskLine = Color(0x40a597bf);
+const deskText = clayText;
+const deskSoft = clayMuted;
+const deskLavender = clayLilac;
+
+const shellGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xff4e426d), Color(0xff302849)], stops: [0, .72]);
+
+/// The clay surfaces. Each is a gradient plus the light it catches on top and the shadow it casts.
+enum ClayTone {
+  card([Color(0xff534468), Color(0xff3c3355)], clayText),
+  control([Color(0xff65547f), Color(0xff484062)], clayText),
+  alt([Color(0xff45635e), Color(0xff304943)], clayText),
+  selected([Color(0xffd8c4ff), Color(0xffb49ae7)], clayInk),
+  action([Color(0xffd4ffe9), Color(0xffa4dac3)], clayMintInk),
+  peach([Color(0xffffe2d2), Color(0xffe8ad9b)], Color(0xff4a2618)),
+  well([Color(0xff2b2440), Color(0xff332b48)], clayText);
+
+  const ClayTone(this.colors, this.ink);
+  final List<Color> colors;
+  final Color ink;
+}
+
+/// Motion that respects "Gentler motion" in Settings and the Windows reduced-motion setting.
+abstract final class Motion {
+  static bool reduced = false;
+  static const spring = Cubic(.22, 1.12, .36, 1);
+  static const easeOut = Cubic(.2, .8, .2, 1);
+  static Duration press = const Duration(milliseconds: 110);
+  static Duration fast = const Duration(milliseconds: 160);
+  static Duration base = const Duration(milliseconds: 260);
+  static Duration open = const Duration(milliseconds: 420);
+  static Duration of(Duration d) => reduced ? Duration.zero : d;
+}
+
+List<BoxShadow> clayShadow({bool deep = false, bool lifted = false}) => [
+  BoxShadow(color: const Color(0x75140e2c), blurRadius: deep ? 26 : (lifted ? 14 : 8), offset: Offset(0, deep ? 12 : (lifted ? 7 : 4))),
+];
+
+/// A clay surface: gradient body, a light lip on top and a soft shade underneath.
+class Clay extends StatelessWidget {
+  final Widget? child;
+  final ClayTone tone;
+  final double radius;
+  final EdgeInsetsGeometry? padding;
+  final bool deep, lifted;
+  final double? width, height;
+  const Clay({super.key, this.child, this.tone = ClayTone.card, this.radius = 18, this.padding, this.deep = false, this.lifted = false, this.width, this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(radius);
+    final well = tone == ClayTone.well;
+    return AnimatedContainer(
+      duration: Motion.of(Motion.fast),
+      curve: Motion.easeOut,
+      width: width,
+      height: height,
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: r,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: tone.colors, stops: const [0, .7]),
+        border: Border.all(color: well ? const Color(0x30a597bf) : clayEdge),
+        boxShadow: well ? null : clayShadow(deep: deep, lifted: lifted),
+      ),
+      // Inner light and shade: a lip along the top edge, shade at the bottom (or the reverse for a recessed well).
+      foregroundDecoration: BoxDecoration(
+        borderRadius: r,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: well
+              ? const [Color(0x40201232), Color(0x00201232), Color(0x10fff0ff)]
+              : const [Color(0x30fff0ff), Color(0x00fff0ff), Color(0x2a201232)],
+          stops: const [0, .35, 1],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// A pressable clay button: lifts a little on hover and squashes when pressed.
+class ClayButton extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final ClayTone tone;
+  final double radius;
+  final EdgeInsetsGeometry padding;
+  final String? tooltip;
+  final double? width, height;
+  const ClayButton({super.key, required this.child, this.onTap, this.tone = ClayTone.control, this.radius = 14, this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10), this.tooltip, this.width, this.height});
+
+  @override
+  State<ClayButton> createState() => _ClayButtonState();
+}
+
+class _ClayButtonState extends State<ClayButton> {
+  bool hover = false, down = false;
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onTap != null;
+    Widget button = MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => hover = true),
+      onExit: (_) => setState(() => hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => setState(() => down = true) : null,
+        onTapCancel: () => setState(() => down = false),
+        onTapUp: enabled ? (_) => setState(() => down = false) : null,
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: down ? .94 : 1,
+          duration: Motion.of(Motion.press),
+          curve: Motion.spring,
+          child: AnimatedSlide(
+            offset: hover && !down && enabled ? const Offset(0, -.03) : Offset.zero,
+            duration: Motion.of(Motion.fast),
+            curve: Motion.easeOut,
+            child: Opacity(
+              opacity: enabled ? 1 : .45,
+              child: Clay(
+                tone: widget.tone,
+                radius: widget.radius,
+                padding: widget.padding,
+                lifted: hover && enabled,
+                width: widget.width,
+                height: widget.height,
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(color: widget.tone.ink, fontWeight: FontWeight.w600),
+                  child: IconTheme.merge(data: IconThemeData(color: widget.tone.ink, size: 17), child: Center(widthFactor: 1, heightFactor: 1, child: widget.child)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (widget.tooltip != null) button = Tooltip(message: widget.tooltip!, child: button);
+    return Semantics(button: true, enabled: enabled, label: widget.tooltip, child: button);
+  }
+}
+
+/// A row of clay choices with an animated selection, like the desktop "segmented" control.
+class ClaySegmented<T> extends StatelessWidget {
+  final List<(T, String)> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+  const ClaySegmented({super.key, required this.options, required this.value, required this.onChanged});
+  @override
+  Widget build(BuildContext context) => Clay(
+    tone: ClayTone.well,
+    radius: 14,
+    padding: const EdgeInsets.all(4),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (v, label) in options)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 1),
+            child: GestureDetector(
+              onTap: () => onChanged(v),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: AnimatedContainer(
+                  duration: Motion.of(Motion.base),
+                  curve: Motion.spring,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    gradient: v == value ? LinearGradient(colors: ClayTone.selected.colors, begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
+                    boxShadow: v == value ? clayShadow() : null,
+                  ),
+                  child: AnimatedDefaultTextStyle(
+                    duration: Motion.of(Motion.fast),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: v == value ? clayInk : clayMuted, fontFamily: 'Segoe UI Variable Display'),
+                    child: Text(label),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// Fades and rises into place the first time it is shown; [index] staggers lists.
+class Appear extends StatefulWidget {
+  final Widget child;
+  final int index;
+  const Appear({super.key, required this.child, this.index = 0});
+  @override
+  State<Appear> createState() => _AppearState();
+}
+
+class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
+  late final AnimationController controller = AnimationController(vsync: this, duration: Motion.of(Motion.base));
+  late final Animation<double> curve = CurvedAnimation(parent: controller, curve: Motion.easeOut);
+  @override
+  void initState() {
+    super.initState();
+    final delay = Motion.reduced ? 0 : (widget.index.clamp(0, 10) * 28);
+    Future<void>.delayed(Duration(milliseconds: delay), () {
+      if (mounted) controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: curve,
+    child: SlideTransition(position: Tween(begin: const Offset(0, .12), end: Offset.zero).animate(curve), child: widget.child),
+  );
+}
+
+/// Text that rolls when it changes (timer digits, results).
+class RollingText extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+  const RollingText(this.text, {super.key, required this.style});
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (i, char) in text.split('').indexed)
+        AnimatedSwitcher(
+          duration: Motion.of(Motion.base),
+          switchInCurve: Motion.easeOut,
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (child, animation) {
+            final incoming = child.key == ValueKey('$i$char');
+            return ClipRect(
+              child: SlideTransition(
+                position: Tween(begin: Offset(0, incoming ? .6 : -.6), end: Offset.zero).animate(animation),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+            );
+          },
+          child: Text(char, key: ValueKey('$i$char'), style: style),
+        ),
+    ],
+  );
+}
 
 const _fieldBorder = OutlineInputBorder(
-  borderRadius: BorderRadius.all(Radius.circular(9)),
-  borderSide: BorderSide(color: Color(0xff2c2c30)),
+  borderRadius: BorderRadius.all(Radius.circular(14)),
+  borderSide: BorderSide(color: Color(0x30a597bf)),
 );
 
 final clayTheme = ThemeData(
@@ -26,153 +281,119 @@ final clayTheme = ThemeData(
   fontFamilyFallback: const ['Segoe UI', 'Arial'],
   colorScheme: const ColorScheme.dark(
     primary: clayMint,
-    onPrimary: Color(0xff17251b),
-    secondary: deskLavender,
-    onSecondary: Color(0xff1b1530),
-    secondaryContainer: Color(0xff2a2a2f),
-    onSecondaryContainer: deskText,
-    surface: deskPanel,
-    onSurface: deskText,
+    onPrimary: clayMintInk,
+    secondary: clayLilac,
+    onSecondary: clayInk,
+    secondaryContainer: Color(0xff65547f),
+    onSecondaryContainer: clayText,
+    surface: Color(0xff3c3355),
+    onSurface: clayText,
     onSurfaceVariant: clayMuted,
-    surfaceContainerHighest: deskRaised,
-    outline: Color(0xff35353e),
-    outlineVariant: deskBorder,
-    error: Color(0xffe8aa94),
+    surfaceContainerHighest: Color(0xff484062),
+    outline: clayEdge,
+    outlineVariant: Color(0x40a597bf),
+    error: clayDanger,
   ),
-  scaffoldBackgroundColor: deskBackground,
-  canvasColor: deskBackground,
+  scaffoldBackgroundColor: Colors.transparent,
+  canvasColor: clayBase,
   dividerTheme: const DividerThemeData(color: deskLine, thickness: 1, space: 1),
   textTheme: const TextTheme(
-    bodyMedium: TextStyle(fontSize: 13, color: deskText),
+    bodyMedium: TextStyle(fontSize: 13, color: clayText),
     bodySmall: TextStyle(fontSize: 11, color: clayMuted),
-    titleMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+    titleMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
   ),
-  appBarTheme: const AppBarTheme(
-    backgroundColor: deskBackground,
-    foregroundColor: deskText,
-    surfaceTintColor: Colors.transparent,
-    elevation: 0,
-  ),
-  navigationDrawerTheme: const NavigationDrawerThemeData(
-    backgroundColor: deskPanel,
-    indicatorColor: Color(0xff2a2a2f),
-  ),
+  pageTransitionsTheme: const PageTransitionsTheme(builders: {
+    TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+    TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+  }),
+  appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, foregroundColor: clayText, surfaceTintColor: Colors.transparent, elevation: 0),
   dialogTheme: const DialogThemeData(
-    backgroundColor: Color(0xff161619),
+    backgroundColor: Color(0xff3c3355),
     surfaceTintColor: Colors.transparent,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(16)),
-      side: BorderSide(color: deskBorder),
-    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(24)), side: BorderSide(color: clayEdge)),
   ),
   snackBarTheme: const SnackBarThemeData(
     behavior: SnackBarBehavior.floating,
-    backgroundColor: Color(0xff29352e),
-    contentTextStyle: TextStyle(color: Color(0xffd9efdf), fontSize: 12),
+    backgroundColor: Color(0xff45635e),
+    contentTextStyle: TextStyle(color: clayText, fontSize: 12),
     actionTextColor: clayMint,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(12)),
-      side: BorderSide(color: Color(0xff435949)),
-    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16)), side: BorderSide(color: clayEdge)),
   ),
   inputDecorationTheme: const InputDecorationTheme(
     filled: true,
-    fillColor: Color(0xff19191c),
+    fillColor: clayWell,
     isDense: true,
-    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    hintStyle: TextStyle(color: Color(0xff696970)),
+    contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    hintStyle: TextStyle(color: Color(0xff9d8fb2)),
     labelStyle: TextStyle(color: clayMuted),
     border: _fieldBorder,
     enabledBorder: _fieldBorder,
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(9)),
-      borderSide: BorderSide(color: clayMint),
-    ),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)), borderSide: BorderSide(color: clayFocus, width: 1.5)),
   ),
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
       backgroundColor: clayMint,
-      foregroundColor: const Color(0xff17251b),
-      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+      foregroundColor: clayMintInk,
+      elevation: 3,
+      shadowColor: const Color(0xff140e2c),
+      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
       minimumSize: const Size(40, 40),
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(
-      backgroundColor: const Color(0xff1e1e26),
-      foregroundColor: deskText,
-      textStyle: const TextStyle(fontSize: 12),
+      backgroundColor: const Color(0xff534468),
+      foregroundColor: clayText,
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
       minimumSize: const Size(40, 40),
-      side: const BorderSide(color: Color(0xff35353f)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      side: const BorderSide(color: clayEdge),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
   ),
   textButtonTheme: TextButtonThemeData(
     style: TextButton.styleFrom(
-      foregroundColor: const Color(0xffa7a7af),
-      textStyle: const TextStyle(fontSize: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      foregroundColor: clayMuted,
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
   ),
   iconButtonTheme: IconButtonThemeData(
-    style: IconButton.styleFrom(
-      foregroundColor: const Color(0xff85858e),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-    ),
+    style: IconButton.styleFrom(foregroundColor: clayMuted, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
   ),
   segmentedButtonTheme: SegmentedButtonThemeData(
     style: SegmentedButton.styleFrom(
-      backgroundColor: const Color(0xff17171d),
-      selectedBackgroundColor: const Color(0xff30303a),
-      selectedForegroundColor: const Color(0xffe4e3f0),
+      backgroundColor: clayWell,
+      selectedBackgroundColor: clayLilac,
+      selectedForegroundColor: clayInk,
       foregroundColor: clayMuted,
-      side: const BorderSide(color: Color(0xff29292f)),
-      textStyle: const TextStyle(fontSize: 11),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      side: const BorderSide(color: clayEdge),
+      textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
   ),
-  checkboxTheme: CheckboxThemeData(
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-    side: const BorderSide(color: Color(0xff53535e)),
-  ),
-  sliderTheme: const SliderThemeData(activeTrackColor: clayMint, thumbColor: clayMint, inactiveTrackColor: Color(0xff2a2a2f)),
-  progressIndicatorTheme: const ProgressIndicatorThemeData(color: clayMint, linearTrackColor: Color(0xff24272a)),
+  checkboxTheme: CheckboxThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)), side: const BorderSide(color: clayMuted)),
+  sliderTheme: const SliderThemeData(activeTrackColor: clayMint, thumbColor: clayMint, inactiveTrackColor: clayWell),
+  progressIndicatorTheme: const ProgressIndicatorThemeData(color: clayMint, linearTrackColor: clayWell),
   switchTheme: SwitchThemeData(
-    thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xff17251b) : clayMuted),
-    trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? clayMint : const Color(0xff2a2a2f)),
+    thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? clayMintInk : clayMuted),
+    trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? clayMint : clayWell),
   ),
   tooltipTheme: const TooltipThemeData(
-    decoration: BoxDecoration(color: Color(0xff2a2a2f), borderRadius: BorderRadius.all(Radius.circular(6))),
-    textStyle: TextStyle(color: deskText, fontSize: 11),
+    decoration: BoxDecoration(color: Color(0xff65547f), borderRadius: BorderRadius.all(Radius.circular(10))),
+    textStyle: TextStyle(color: clayText, fontSize: 11),
   ),
 );
 
-/// A flat row/card on the near-black panel, like the old note and history cards.
+/// A clay card for list rows.
 class ClayCard extends StatelessWidget {
   const ClayCard({super.key, required this.child, this.margin});
-
   final Widget child;
   final EdgeInsetsGeometry? margin;
-
-  static const _radius = BorderRadius.all(Radius.circular(12));
-
   @override
   Widget build(BuildContext context) => Padding(
-    padding: margin ?? const EdgeInsets.symmetric(vertical: 3),
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: _radius,
-        color: const Color(0xff141417),
-        border: Border.all(color: const Color(0xff26262d)),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        borderRadius: _radius,
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
-    ),
+    padding: margin ?? const EdgeInsets.symmetric(vertical: 4),
+    child: Clay(radius: 18, child: Material(type: MaterialType.transparency, borderRadius: BorderRadius.circular(18), clipBehavior: Clip.antiAlias, child: child)),
   );
 }

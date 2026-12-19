@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Flutter 0.15.0 goes claymorphic, like the old desktop app: soft purple clay surfaces with raised edges and shadows, lilac selected pills, mint action buttons, and a sliding tab highlight.
+- Focus page matches the old version: Focus/Short break switch, a glowing progress ring with a rolling countdown, round reset/start/skip buttons, length steppers and session dots.
+- Tools page matches the old version: Convert (units with an animated swap), Dates (days between, shift by days) and Text (case changes, counts, copy).
+- Motion everywhere: pages slide and fade between tabs, list rows rise in, buttons lift on hover and squeeze on press, the calculator answer pops in. Reduced motion (Settings or Windows) turns it off.
+
 - Flutter 0.14.0 looks like the desktop island again: near-black panels, the islanddesk top bar with battery and clock, date and page title, the rounded tab bar (Notes, Tasks, Calculator, Focus, Tools, Shortcuts, Translate, Settings; Ctrl+1–8) and the save-status footer.
 - Calculator matches the desktop version: expression and large answer, a 4×5 keypad (AC, brackets, operators, %, mint =), typing and Enter, and a Recent calculations column with copy, reuse and Clear (with Undo). History keeps 200 entries.
 - Notes are two panes again: list with search, pinned first, and an editor that saves as you type, with pin, desktop sticky and delete (Undo) buttons. Narrow windows show list, then editor.

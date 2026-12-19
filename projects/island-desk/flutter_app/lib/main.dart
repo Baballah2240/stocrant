@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.14.0';
+const appVersion = '0.15.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,8 +66,21 @@ class IslandDesk extends StatefulWidget {
   State<IslandDesk> createState() => _IslandDeskState();
 }
 
-class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
+class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, TickerProviderStateMixin {
   int selected = 0;
+  // Pages slide in from the side you moved towards, like the desktop island.
+  late final AnimationController pageMotion = AnimationController(vsync: this, duration: Motion.of(Motion.base), value: 1);
+  int pageDirection = 1;
+
+  void goTo(int i) {
+    if (i == selected) return;
+    setState(() {
+      pageDirection = i > selected ? 1 : -1;
+      selected = i;
+    });
+    pageMotion.duration = Motion.of(Motion.base);
+    pageMotion.forward(from: 0);
+  }
   IslandMode mode = IslandMode.expanded;
   String captureKind = 'auto';
   Timer? clock, hoverTimer, weatherTimer, batteryTimer;
@@ -353,6 +366,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
   @override
   void dispose() {
     clock?.cancel();
+    pageMotion.dispose();
     hoverTimer?.cancel();
     weatherTimer?.cancel();
     batteryTimer?.cancel();
@@ -372,13 +386,24 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    Motion.reduced = settings['reducedMotion'] == true || (MediaQueryData.fromView(View.of(context)).disableAnimations);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Island Desk',
       theme: clayTheme,
       scaffoldMessengerKey: messenger,
+      builder: (context, child) => DecoratedBox(decoration: const BoxDecoration(gradient: shellGradient), child: child),
       home: Builder(
-        builder: (context) => switch (mode) {
+        // Pill, preview, capture and workspace fade and settle into each other.
+        builder: (context) => AnimatedSwitcher(
+          duration: Motion.of(Motion.base),
+          switchInCurve: Motion.easeOut,
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(scale: Tween(begin: .97, end: 1.0).animate(animation), alignment: Alignment.topCenter, child: child),
+          ),
+          child: KeyedSubtree(key: ValueKey(mode), child: switch (mode) {
           IslandMode.compact => CompactIsland(
             now: now,
             weather: weather,
@@ -405,7 +430,8 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
             onCancel: () => setMode(IslandMode.compact),
           ),
           IslandMode.expanded => workspace(context),
-        },
+        }),
+        ),
       ),
     );
   }
@@ -435,7 +461,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
         // Esc folds the island; Ctrl+1-8 switches sections, in the same order as the desktop app.
         if (desktop) const SingleActivator(LogicalKeyboardKey.escape): () => setMode(IslandMode.compact),
         for (var i = 0; i < pages.length; i++)
-          SingleActivator(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i), control: true): () => setState(() => selected = i),
+          SingleActivator(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i), control: true): () => goTo(i),
       },
       child: Focus(
         autofocus: true,
@@ -449,20 +475,20 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
                   // Top bar: brand, battery, clock, settings, fold.
                   Container(
                     height: 60,
-                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xff212124)))),
+                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0x40a597bf)))),
                     child: Row(
                       children: [
                         const BrandMark(),
                         const SizedBox(width: 9),
                         const Text.rich(TextSpan(children: [
                           TextSpan(text: 'island', style: TextStyle(fontWeight: FontWeight.w600)),
-                          TextSpan(text: 'desk', style: TextStyle(color: Color(0xff919196))),
+                          TextSpan(text: 'desk', style: TextStyle(color: Color(0xffb3a5c6))),
                         ]), style: TextStyle(fontSize: 17, letterSpacing: -.7)),
                         if (!narrow) const SizedBox(width: 10),
                         if (!narrow) Container(
                           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                          decoration: BoxDecoration(border: Border.all(color: const Color(0xff333337)), borderRadius: BorderRadius.circular(4)),
-                          child: const Text('V$appVersion', style: TextStyle(fontSize: 8, letterSpacing: 1, color: Color(0xff74747b))),
+                          decoration: BoxDecoration(border: Border.all(color: const Color(0x40a597bf)), borderRadius: BorderRadius.circular(4)),
+                          child: const Text('V$appVersion', style: TextStyle(fontSize: 8, letterSpacing: 1, color: Color(0xffb3a5c6))),
                         ),
                         const Spacer(),
                         if (battery != null) ...[
@@ -476,7 +502,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
                         IconButton(
                           tooltip: 'Settings',
                           isSelected: selected == pages.length - 1,
-                          onPressed: () => setState(() => selected = pages.length - 1),
+                          onPressed: () => goTo(pages.length - 1),
                           icon: const Icon(Icons.tune_rounded, size: 18),
                         ),
                         if (desktop)
@@ -498,7 +524,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(dateLabel(now), style: const TextStyle(fontSize: 10, color: Color(0xff81818a), letterSpacing: .5)),
+                              Text(dateLabel(now), style: const TextStyle(fontSize: 10, color: Color(0xffb3a5c6), letterSpacing: .5)),
                               const SizedBox(height: 6),
                               Text(labels[selected], style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -1.1, height: 1.2)),
                             ],
@@ -506,60 +532,89 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
                         ),
                         Container(width: 4, height: 4, decoration: const BoxDecoration(color: clayMint, shape: BoxShape.circle)),
                         const SizedBox(width: 6),
-                        Text(translating ? 'Internet required' : 'Local workspace', style: const TextStyle(fontSize: 10, color: Color(0xff85858e))),
+                        Text(translating ? 'Internet required' : 'Local workspace', style: const TextStyle(fontSize: 10, color: Color(0xffb3a5c6))),
                       ],
                     ),
                   ),
-                  // Tabs.
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: deskPanel, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xff232326))),
+                  // Tabs: a recessed clay tray; the lilac selection glides to the chosen tab.
+                  Clay(
+                    tone: ClayTone.well,
+                    radius: 18,
+                    padding: const EdgeInsets.all(5),
                     child: LayoutBuilder(
                       builder: (context, size) {
                         final fill = size.maxWidth >= 860;
-                        final tabs = [
-                          for (var i = 0; i < labels.length; i++)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 1),
-                              child: Material(
-                                color: selected == i ? const Color(0xff2a2a2f) : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  hoverColor: const Color(0xff1d1d21),
-                                  onTap: () => setState(() => selected = i),
-                                  child: Tooltip(
-                                    message: '${labels[i]} · Ctrl+${i + 1}',
-                                    waitDuration: const Duration(milliseconds: 600),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Icon(icons[i], size: 16, color: selected == i ? deskText : const Color(0xff888891)),
-                                          const SizedBox(width: 7),
-                                          Text(labels[i], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: selected == i ? deskText : const Color(0xff888891))),
-                                          if (labels[i] == 'Tasks' && open > 0) ...[
-                                            const SizedBox(width: 6),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                              constraints: const BoxConstraints(minWidth: 15),
-                                              decoration: BoxDecoration(color: const Color(0xff414148), borderRadius: BorderRadius.circular(5)),
-                                              child: Text('$open', textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, color: Color(0xffc8c8cd))),
-                                            ),
-                                          ],
-                                        ],
+                        Widget tab(int i) {
+                          final on = selected == i;
+                          final color = on ? clayInk : clayFaint;
+                          return MouseRegion(
+                            cursor: SystemMouseCursors.click,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => goTo(i),
+                              child: Tooltip(
+                                message: '${labels[i]} · Ctrl+${i + 1}',
+                                waitDuration: const Duration(milliseconds: 600),
+                                child: AnimatedContainer(
+                                  duration: Motion.of(Motion.base),
+                                  curve: Motion.spring,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  // In the scrolling (narrow) bar each tab fills itself; in the wide bar the glider does.
+                                  decoration: fill || !on ? null : BoxDecoration(borderRadius: BorderRadius.circular(13), gradient: LinearGradient(colors: ClayTone.selected.colors), boxShadow: clayShadow()),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      AnimatedScale(scale: on ? 1.12 : 1, duration: Motion.of(Motion.base), curve: Motion.spring, child: Icon(icons[i], size: 16, color: color)),
+                                      const SizedBox(width: 7),
+                                      AnimatedDefaultTextStyle(
+                                        duration: Motion.of(Motion.fast),
+                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color, fontFamily: 'Segoe UI Variable Display'),
+                                        child: Text(labels[i]),
                                       ),
-                                    ),
+                                      if (labels[i] == 'Tasks' && open > 0) ...[
+                                        const SizedBox(width: 6),
+                                        AnimatedSwitcher(
+                                          duration: Motion.of(Motion.fast),
+                                          transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                                          child: Container(
+                                            key: ValueKey(open),
+                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                            constraints: const BoxConstraints(minWidth: 16),
+                                            decoration: BoxDecoration(color: on ? clayInk.withValues(alpha: .18) : const Color(0xff534468), borderRadius: BorderRadius.circular(6)),
+                                            child: Text('$open', textAlign: TextAlign.center, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: on ? clayInk : clayText)),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
-                        ];
-                        return fill
-                            ? Row(children: [for (final t in tabs) Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: t))])
-                            : SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: tabs));
+                          );
+                        }
+
+                        if (!fill) {
+                          return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [for (var i = 0; i < labels.length; i++) tab(i)]));
+                        }
+                        final width = size.maxWidth / labels.length;
+                        return SizedBox(
+                          height: 40,
+                          child: Stack(
+                            children: [
+                              AnimatedPositioned(
+                                duration: Motion.of(Motion.open),
+                                curve: Motion.spring,
+                                left: selected * width,
+                                width: width,
+                                top: 0,
+                                bottom: 0,
+                                child: const Clay(tone: ClayTone.selected, radius: 13),
+                              ),
+                              Row(children: [for (var i = 0; i < labels.length; i++) Expanded(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: tab(i))))]),
+                            ],
+                          ),
+                        );
                       },
                     ),
                   ),
@@ -567,17 +622,26 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
                       child: MaterialBanner(
-                        backgroundColor: const Color(0xff282327),
+                        backgroundColor: const Color(0xff534468),
                         content: Text(store.saveError!, style: const TextStyle(color: Color(0xffefb2b2))),
                         actions: [TextButton(onPressed: store.changed, child: const Text('Retry save'))],
                       ),
                     ),
                   const SizedBox(height: 20),
-                  Expanded(child: IndexedStack(index: selected, children: pages)),
+                  Expanded(
+                    child: AnimatedBuilder(
+                      animation: pageMotion,
+                      builder: (context, child) {
+                        final t = Motion.easeOut.transform(pageMotion.value);
+                        return Opacity(opacity: .25 + .75 * t, child: Transform.translate(offset: Offset(pageDirection * 22 * (1 - t), 0), child: child));
+                      },
+                      child: IndexedStack(index: selected, children: pages),
+                    ),
+                  ),
                   // Footer.
                   Container(
                     height: 40,
-                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xff222225)))),
+                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x40a597bf)))),
                     child: Row(
                       children: [
                         Container(
@@ -589,19 +653,19 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
                         Flexible(child: Text(
                           overflow: TextOverflow.ellipsis,
                           translating ? 'Translation drafts are not saved' : store.saveError != null ? 'Not saved yet' : 'Saved on this device',
-                          style: const TextStyle(fontSize: 10, color: Color(0xff66666f)),
+                          style: const TextStyle(fontSize: 10, color: Color(0xffb3a5c6)),
                         )),
                         const Spacer(),
-                        if (!narrow) const Text('Less switching. More doing.', style: TextStyle(fontSize: 10, color: Color(0xff66666f))),
+                        if (!narrow) const Text('Less switching. More doing.', style: TextStyle(fontSize: 10, color: Color(0xffb3a5c6))),
                         if (desktop) ...[
                           const SizedBox(width: 9),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                            decoration: BoxDecoration(border: Border.all(color: const Color(0xff303035)), borderRadius: BorderRadius.circular(4)),
-                            child: const Text('esc', style: TextStyle(fontSize: 9, color: Color(0xff9999a3))),
+                            decoration: BoxDecoration(border: Border.all(color: const Color(0x40a597bf)), borderRadius: BorderRadius.circular(4)),
+                            child: const Text('esc', style: TextStyle(fontSize: 9, color: Color(0xffd3c5e1))),
                           ),
                           const SizedBox(width: 5),
-                          const Text('to fold away', style: TextStyle(fontSize: 10, color: Color(0xff66666f))),
+                          const Text('to fold away', style: TextStyle(fontSize: 10, color: Color(0xffb3a5c6))),
                         ],
                       ],
                     ),

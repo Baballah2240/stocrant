@@ -173,11 +173,12 @@ void main() {
       await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text(key)));
       await tester.pump();
     }
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(SelectableText, '30'), findsOneWidget);
     expect(find.text('= 30'), findsOneWidget);
     expect(store.rows('calculations').single['expression'], '(12+3)×2');
     await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text('AC')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(SelectableText, '0'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

@@ -143,7 +143,7 @@ class _NotesPageState extends State<NotesPage> {
     children: [
       Text.rich(TextSpan(children: [
         const TextSpan(text: 'All notes', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-        TextSpan(text: '  $total', style: const TextStyle(fontSize: 11, color: Color(0xff60606a))),
+        TextSpan(text: '  $total', style: const TextStyle(fontSize: 11, color: Color(0xffb3a5c6))),
       ])),
       const SizedBox(height: 12),
       TextField(
@@ -151,9 +151,9 @@ class _NotesPageState extends State<NotesPage> {
         style: const TextStyle(fontSize: 12),
         decoration: const InputDecoration(
           hintText: 'Search notes',
-          prefixIcon: Icon(Icons.search_rounded, size: 16, color: Color(0xff6e6e77)),
+          prefixIcon: Icon(Icons.search_rounded, size: 16, color: Color(0xffb3a5c6)),
           prefixIconConstraints: BoxConstraints(minWidth: 32),
-          fillColor: Color(0xff161619),
+          fillColor: Color(0xff302840),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8)), borderSide: BorderSide.none),
           contentPadding: EdgeInsets.symmetric(vertical: 9),
         ),
@@ -164,22 +164,22 @@ class _NotesPageState extends State<NotesPage> {
         child: notes.isEmpty
             ? Padding(
                 padding: const EdgeInsets.only(top: 18),
-                child: Text(total == 0 ? 'Your next idea can start here.' : 'No notes match your search.', style: const TextStyle(color: Color(0xff73737d), fontSize: 12)),
+                child: Text(total == 0 ? 'Your next idea can start here.' : 'No notes match your search.', style: const TextStyle(color: Color(0xffb3a5c6), fontSize: 12)),
               )
             : ListView(
                 children: [
-                  for (final note in notes)
-                    Padding(
+                  for (final (i, note) in notes.indexed)
+                    Appear(key: ValueKey(note['id']), index: i, child: Padding(
                       padding: const EdgeInsets.only(bottom: 5),
                       child: Material(
-                        color: note['id'] == selectedId ? const Color(0xff1c1d21) : Colors.transparent,
+                        color: note['id'] == selectedId ? const Color(0xff302840) : Colors.transparent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(9),
-                          side: BorderSide(color: note['id'] == selectedId ? const Color(0xff303137) : Colors.transparent),
+                          side: BorderSide(color: note['id'] == selectedId ? const Color(0xff534468) : Colors.transparent),
                         ),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(9),
-                          hoverColor: const Color(0xff17171b),
+                          hoverColor: const Color(0xff302840),
                           onTap: () => select(note),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
@@ -202,16 +202,16 @@ class _NotesPageState extends State<NotesPage> {
                                 ),
                                 if ('${note['body']}'.trim().isNotEmpty) ...[
                                   const SizedBox(height: 5),
-                                  Text('${note['body']}'.trim().replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xff85858f))),
+                                  Text('${note['body']}'.trim().replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xffb3a5c6))),
                                 ],
                                 const SizedBox(height: 6),
-                                Text(ago(note['updatedAt'] as num?), style: const TextStyle(fontSize: 10, color: Color(0xff666670))),
+                                Text(ago(note['updatedAt'] as num?), style: const TextStyle(fontSize: 10, color: Color(0xffb3a5c6))),
                               ],
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    )),
                 ],
               ),
       ),
@@ -230,7 +230,7 @@ class _NotesPageState extends State<NotesPage> {
             SizedBox(height: 12),
             Text('Pick a note or start a new one', style: TextStyle(fontSize: 17)),
             SizedBox(height: 6),
-            Text('Notes save as you type and stay on this device.', style: TextStyle(color: Color(0xff777781), fontSize: 12)),
+            Text('Notes save as you type and stay on this device.', style: TextStyle(color: Color(0xffb3a5c6), fontSize: 12)),
           ],
         ),
       );
@@ -252,7 +252,7 @@ class _NotesPageState extends State<NotesPage> {
                 },
                 icon: const Icon(Icons.arrow_back_rounded, size: 18),
               ),
-            const Text('NOTE', style: TextStyle(fontSize: 9, letterSpacing: 1.3, fontWeight: FontWeight.w600, color: Color(0xff8a8a92))),
+            const Text('NOTE', style: TextStyle(fontSize: 9, letterSpacing: 1.3, fontWeight: FontWeight.w600, color: Color(0xffb3a5c6))),
             const Spacer(),
             if (Platform.isWindows)
               IconButton(
@@ -288,11 +288,11 @@ class _NotesPageState extends State<NotesPage> {
           maxLength: 300,
           autofocus: '${note['title']}'.isEmpty && '${note['body']}'.isEmpty,
           textDirection: rtl ? TextDirection.rtl : null,
-          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w500, letterSpacing: -1, color: Color(0xfff0eff4)),
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w500, letterSpacing: -1, color: Color(0xfffcf4ff)),
           decoration: const InputDecoration(
             counterText: '',
             hintText: 'Note title',
-            hintStyle: TextStyle(color: Color(0xff696975)),
+            hintStyle: TextStyle(color: Color(0xffb3a5c6)),
             filled: false,
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
@@ -309,7 +309,7 @@ class _NotesPageState extends State<NotesPage> {
             expands: true,
             textAlignVertical: TextAlignVertical.top,
             textDirection: rtl ? TextDirection.rtl : null,
-            style: const TextStyle(fontSize: 13, height: 1.9, color: Color(0xffb2b2bd)),
+            style: const TextStyle(fontSize: 13, height: 1.9, color: Color(0xffd3c5e1)),
             decoration: const InputDecoration(
               counterText: '',
               hintText: 'Write a note',
@@ -325,9 +325,9 @@ class _NotesPageState extends State<NotesPage> {
         const SizedBox(height: 8),
         Row(
           children: [
-            Text('Edited ${RegExp(r'^[A-Z][a-z]{2} ').hasMatch(ago(note['updatedAt'] as num?)) ? ago(note['updatedAt'] as num?) : ago(note['updatedAt'] as num?).toLowerCase()}', style: const TextStyle(fontSize: 10, color: Color(0xff62626c))),
+            Text('Edited ${RegExp(r'^[A-Z][a-z]{2} ').hasMatch(ago(note['updatedAt'] as num?)) ? ago(note['updatedAt'] as num?) : ago(note['updatedAt'] as num?).toLowerCase()}', style: const TextStyle(fontSize: 10, color: Color(0xffb3a5c6))),
             const Spacer(),
-            Text('$words words', style: const TextStyle(fontSize: 10, color: Color(0xff62626c))),
+            Text('$words words', style: const TextStyle(fontSize: 10, color: Color(0xffb3a5c6))),
           ],
         ),
       ],
@@ -363,14 +363,21 @@ class _NotesPageState extends State<NotesPage> {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: 214,
-              padding: const EdgeInsets.only(right: 18),
-              decoration: const BoxDecoration(border: Border(right: BorderSide(color: Color(0xff222226)))),
-              child: list(notes, all.length),
+            SizedBox(width: 240, child: Clay(radius: 22, padding: const EdgeInsets.all(14), child: list(notes, all.length))),
+            const SizedBox(width: 18),
+            Expanded(
+              child: Clay(
+                radius: 22,
+                deep: true,
+                padding: const EdgeInsets.fromLTRB(22, 12, 18, 14),
+                child: AnimatedSwitcher(
+                  duration: Motion.of(Motion.base),
+                  switchInCurve: Motion.easeOut,
+                  transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .02), end: Offset.zero).animate(a), child: c)),
+                  child: KeyedSubtree(key: ValueKey(note?['id']), child: editor(note, false)),
+                ),
+              ),
             ),
-            const SizedBox(width: 24),
-            Expanded(child: editor(note, false)),
           ],
         );
       },
@@ -473,8 +480,8 @@ class _TasksPageState extends State<TasksPage> {
       DropdownButton<String>(
         value: value,
         isDense: true,
-        style: const TextStyle(fontSize: 11, color: Color(0xffb0b0b9)),
-        dropdownColor: const Color(0xff1c1c20),
+        style: const TextStyle(fontSize: 11, color: Color(0xffd3c5e1)),
+        dropdownColor: const Color(0xff302840),
         underline: const SizedBox.shrink(),
         items: [
           for (final p in priorities)
@@ -487,8 +494,8 @@ class _TasksPageState extends State<TasksPage> {
       DropdownButton<String>(
         value: value,
         isDense: true,
-        style: const TextStyle(fontSize: 11, color: Color(0xffb0b0b9)),
-        dropdownColor: const Color(0xff1c1c20),
+        style: const TextStyle(fontSize: 11, color: Color(0xffd3c5e1)),
+        dropdownColor: const Color(0xff302840),
         underline: const SizedBox.shrink(),
         items: [
           const DropdownMenuItem(value: '', child: Text('No repeat')),
@@ -593,8 +600,8 @@ class _TasksPageState extends State<TasksPage> {
     final all = store.rows('tasks'), today = localDate();
     final tasks = visibleTasks(all, filter, today);
     final open = all.where((t) => t['done'] != true).length;
-    const small = TextStyle(fontSize: 11, color: Color(0xffb0b0b9));
-    Color priorityColor(Object? p) => p == 'high' ? const Color(0xffd59785) : p == 'low' ? const Color(0xff859a8d) : const Color(0xff8b8b96);
+    const small = TextStyle(fontSize: 11, color: Color(0xffd3c5e1));
+    Color priorityColor(Object? p) => p == 'high' ? const Color(0xffd59785) : p == 'low' ? const Color(0xffb3a5c6) : const Color(0xffb3a5c6);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -603,8 +610,8 @@ class _TasksPageState extends State<TasksPage> {
             const Expanded(child: Text('Task list', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, letterSpacing: -.5))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(color: const Color(0xff19191d), border: Border.all(color: const Color(0xff2b2b2e)), borderRadius: BorderRadius.circular(20)),
-              child: Text('${all.length - open} complete · $open to go', style: const TextStyle(fontSize: 11, color: Color(0xff9797a1))),
+              decoration: BoxDecoration(color: const Color(0xff302840), border: Border.all(color: const Color(0x40a597bf)), borderRadius: BorderRadius.circular(20)),
+              child: Text('${all.length - open} complete · $open to go', style: const TextStyle(fontSize: 11, color: Color(0xffd3c5e1))),
             ),
           ],
         ),
@@ -616,8 +623,8 @@ class _TasksPageState extends State<TasksPage> {
                 padding: const EdgeInsets.only(right: 5),
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    backgroundColor: filter == value ? const Color(0xff23232a) : null,
-                    foregroundColor: filter == value ? deskLavender : const Color(0xff7f7f89),
+                    backgroundColor: filter == value ? const Color(0xff534468) : null,
+                    foregroundColor: filter == value ? deskLavender : const Color(0xffb3a5c6),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     minimumSize: Size.zero,
                   ),
@@ -628,16 +635,18 @@ class _TasksPageState extends State<TasksPage> {
           ],
         ),
         // Capture card.
-        Container(
-          margin: const EdgeInsets.symmetric(vertical: 12),
-          padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
-          decoration: BoxDecoration(color: const Color(0xff161619), border: Border.all(color: const Color(0xff2a2a30)), borderRadius: BorderRadius.circular(12)),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Clay(
+          radius: 20,
+          deep: true,
+          padding: const EdgeInsets.fromLTRB(14, 6, 10, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.add_rounded, size: 18, color: Color(0xff6d6d78)),
+                  const Icon(Icons.add_rounded, size: 18, color: Color(0xffb3a5c6)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
@@ -663,7 +672,7 @@ class _TasksPageState extends State<TasksPage> {
                   ),
                 ],
               ),
-              const Divider(color: Color(0xff29292f)),
+              const Divider(color: Color(0xff534468)),
               DefaultTextStyle.merge(
                 style: small,
                 child: Wrap(
@@ -686,7 +695,7 @@ class _TasksPageState extends State<TasksPage> {
               ),
             ],
           ),
-        ),
+        )),
         Expanded(
           child: tasks.isEmpty
               ? Center(
@@ -697,7 +706,7 @@ class _TasksPageState extends State<TasksPage> {
                       const SizedBox(height: 10),
                       Text(filter == 'done' ? 'No completed tasks' : 'No tasks in this view', style: const TextStyle(fontSize: 17)),
                       const SizedBox(height: 6),
-                      Text(filter == 'done' ? 'Your completed tasks will collect here.' : 'Add a task or choose a different filter.', style: const TextStyle(color: Color(0xff777781), fontSize: 12)),
+                      Text(filter == 'done' ? 'Your completed tasks will collect here.' : 'Add a task or choose a different filter.', style: const TextStyle(color: Color(0xffb3a5c6), fontSize: 12)),
                     ],
                   ),
                 )
@@ -707,11 +716,11 @@ class _TasksPageState extends State<TasksPage> {
                     final task = tasks[i], done = task['done'] == true, due = '${task['due'] ?? ''}';
                     final late = !done && due.isNotEmpty && due.compareTo(today) < 0;
                     final repeat = task['repeat'], remind = '${task['reminderAt'] ?? ''}';
-                    return Container(
-                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xff212125)))),
+                    return Appear(key: ValueKey(task['id']), index: i, child: Container(
+                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0x40a597bf)))),
                       child: InkWell(
                         onTap: () => edit(task),
-                        hoverColor: const Color(0xff121215),
+                        hoverColor: const Color(0xff302840),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 11),
                           child: Row(
@@ -727,10 +736,10 @@ class _TasksPageState extends State<TasksPage> {
                                     height: 18,
                                     decoration: BoxDecoration(
                                       color: done ? clayMint : null,
-                                      border: Border.all(color: done ? const Color(0xff8bb69a) : const Color(0xff53535e)),
+                                      border: Border.all(color: done ? const Color(0xff8bb69a) : const Color(0xffb3a5c6)),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: done ? const Icon(Icons.check_rounded, size: 13, color: Color(0xff14241a)) : null,
+                                    child: done ? const Icon(Icons.check_rounded, size: 13, color: Color(0xff302840)) : null,
                                   ),
                                 ),
                               ),
@@ -738,14 +747,14 @@ class _TasksPageState extends State<TasksPage> {
                               Expanded(
                                 child: Text(
                                   '${task['text']}',
-                                  style: TextStyle(fontSize: 13, height: 1.5, color: done ? const Color(0xff6f6f77) : null, decoration: done ? TextDecoration.lineThrough : null),
+                                  style: TextStyle(fontSize: 13, height: 1.5, color: done ? const Color(0xffb3a5c6) : null, decoration: done ? TextDecoration.lineThrough : null),
                                 ),
                               ),
-                              if (remind.isNotEmpty) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.notifications_none_rounded, size: 14, color: Color(0xff8b8b96))),
+                              if (remind.isNotEmpty) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.notifications_none_rounded, size: 14, color: Color(0xffb3a5c6))),
                               if (repeat is String && repeatLabels.containsKey(repeat))
                                 Padding(
                                   padding: const EdgeInsets.only(left: 8),
-                                  child: Tooltip(message: 'Repeats ${repeatLabels[repeat]!.toLowerCase()}', child: const Icon(Icons.repeat_rounded, size: 14, color: Color(0xff8b8b96))),
+                                  child: Tooltip(message: 'Repeats ${repeatLabels[repeat]!.toLowerCase()}', child: const Icon(Icons.repeat_rounded, size: 14, color: Color(0xffb3a5c6))),
                                 ),
                               SizedBox(
                                 width: 72,
@@ -763,7 +772,7 @@ class _TasksPageState extends State<TasksPage> {
                                 child: Text(
                                   due.isEmpty ? '' : due == today ? 'Today' : dueLabel(due),
                                   textAlign: TextAlign.right,
-                                  style: TextStyle(fontSize: 10, color: late ? const Color(0xffe9a68f) : const Color(0xff8a8a93)),
+                                  style: TextStyle(fontSize: 10, color: late ? const Color(0xffe9a68f) : const Color(0xffb3a5c6)),
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -778,7 +787,7 @@ class _TasksPageState extends State<TasksPage> {
                           ),
                         ),
                       ),
-                    );
+                    ));
                   },
                 ),
         ),
@@ -855,7 +864,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
     final calculator = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('EXPRESSION', style: TextStyle(fontSize: 9, letterSpacing: 1.7, fontWeight: FontWeight.w600, color: Color(0xff8a8a92))),
+        const Text('EXPRESSION', style: TextStyle(fontSize: 9, letterSpacing: 1.7, fontWeight: FontWeight.w600, color: Color(0xffb3a5c6))),
         const SizedBox(height: 10),
         TextField(
           controller: input,
@@ -863,7 +872,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
           autofocus: true,
           maxLength: 500,
           textAlign: TextAlign.right,
-          style: const TextStyle(fontSize: 15, color: Color(0xffa4a4b0)),
+          style: const TextStyle(fontSize: 15, color: Color(0xffd3c5e1)),
           decoration: const InputDecoration(
             counterText: '',
             hintText: 'Type a calculation…',
@@ -884,9 +893,15 @@ class _CalculatorPageState extends State<CalculatorPage> {
           child: FittedBox(
             alignment: Alignment.centerRight,
             fit: BoxFit.scaleDown,
-            child: SelectableText(
-              answer,
-              style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w300, letterSpacing: -1, fontFeatures: [FontFeature.tabularFigures()]),
+            child: AnimatedSwitcher(
+              duration: Motion.of(Motion.base),
+              switchInCurve: Motion.spring,
+              transitionBuilder: (c, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .9, end: 1.0).animate(a), alignment: Alignment.centerRight, child: c)),
+              child: SelectableText(
+                answer,
+                key: ValueKey(answer),
+                style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w300, letterSpacing: -1, color: clayMint, fontFeatures: [FontFeature.tabularFigures()]),
+              ),
             ),
           ),
         ),
@@ -902,38 +917,18 @@ class _CalculatorPageState extends State<CalculatorPage> {
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 7, crossAxisSpacing: 7, mainAxisExtent: 46),
           children: [
             for (final (i, key) in keys.indexed)
-              Material(
-                color: key == '='
-                    ? clayMint
-                    : i < 3
-                    ? const Color(0xff2d2d36)
+              ClayButton(
+                tone: key == '='
+                    ? ClayTone.action
                     : '÷×−+'.contains(key)
-                    ? const Color(0xff262633)
-                    : const Color(0xff1d1d23),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  side: key == '=' ? BorderSide.none : const BorderSide(color: Color(0xff282830)),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  hoverColor: const Color(0x22ffffff),
-                  onTap: () => press(key),
-                  child: Center(
-                    child: Text(
-                      key,
-                      style: TextStyle(
-                        fontSize: key == '=' ? 22 : i < 3 ? 13 : 18,
-                        color: key == '='
-                            ? const Color(0xff182a20)
-                            : i < 3
-                            ? const Color(0xffcccbd9)
-                            : '÷×−+'.contains(key)
-                            ? deskLavender
-                            : deskText,
-                      ),
-                    ),
-                  ),
-                ),
+                    ? ClayTone.selected
+                    : i < 3
+                    ? ClayTone.control
+                    : ClayTone.card,
+                radius: 14,
+                padding: EdgeInsets.zero,
+                onTap: () => press(key),
+                child: Text(key, style: TextStyle(fontSize: key == '=' ? 22 : i < 3 ? 13 : 19, fontWeight: key == '=' || '÷×−+'.contains(key) ? FontWeight.w700 : FontWeight.w500)),
               ),
           ],
         ),
@@ -963,13 +958,13 @@ class _CalculatorPageState extends State<CalculatorPage> {
         ),
         Expanded(
           child: history.isEmpty
-              ? const Padding(padding: EdgeInsets.only(top: 20), child: Text('No calculations yet.', style: TextStyle(color: Color(0xff73737d), fontSize: 12)))
+              ? const Padding(padding: EdgeInsets.only(top: 20), child: Text('No calculations yet.', style: TextStyle(color: Color(0xffb3a5c6), fontSize: 12)))
               : ListView.separated(
                   itemCount: history.length,
-                  separatorBuilder: (_, _) => const Divider(color: Color(0xff242429)),
+                  separatorBuilder: (_, _) => const Divider(color: Color(0xff534468)),
                   itemBuilder: (context, i) {
                     final row = history[i];
-                    return Row(
+                    return Appear(key: ValueKey(row['id']), index: i, child: Row(
                       children: [
                         Expanded(
                           child: InkWell(
@@ -987,9 +982,9 @@ class _CalculatorPageState extends State<CalculatorPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('${row['expression']}', style: const TextStyle(fontSize: 11, color: Color(0xff7e7e8a))),
+                                  Text('${row['expression']}', style: const TextStyle(fontSize: 11, color: Color(0xffb3a5c6))),
                                   const SizedBox(height: 4),
-                                  Text('= ${row['result']}', style: const TextStyle(fontSize: 17, color: Color(0xffd2d2dd), letterSpacing: -.5)),
+                                  Text('= ${row['result']}', style: const TextStyle(fontSize: 17, color: Color(0xfffcf4ff), letterSpacing: -.5)),
                                 ],
                               ),
                             ),
@@ -1005,7 +1000,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
                           },
                         ),
                       ],
-                    );
+                    ));
                   },
                 ),
         ),
@@ -1018,14 +1013,9 @@ class _CalculatorPageState extends State<CalculatorPage> {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: SingleChildScrollView(child: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: calculator)))),
+              Expanded(child: SingleChildScrollView(child: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: Clay(radius: 24, deep: true, padding: const EdgeInsets.all(20), child: calculator))))),
               const SizedBox(width: 24),
-              Container(
-                width: 250,
-                padding: const EdgeInsets.only(left: 22),
-                decoration: const BoxDecoration(border: Border(left: BorderSide(color: Color(0xff232328)))),
-                child: recent,
-              ),
+              SizedBox(width: 270, child: Clay(radius: 22, padding: const EdgeInsets.fromLTRB(18, 12, 8, 12), child: recent)),
             ],
           );
         }
@@ -1035,55 +1025,249 @@ class _CalculatorPageState extends State<CalculatorPage> {
   }
 }
 
-class FocusPage extends StatelessWidget {
+class FocusPage extends StatefulWidget {
   final WorkspaceStore store;
   const FocusPage({super.key, required this.store});
+  @override
+  State<FocusPage> createState() => _FocusPageState();
+}
 
-  /// The app's one-second ticker finishes phases and sends notifications; this page only shows and controls.
+class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMixin {
+  // A slow "breathing" glow around the ring while a session runs.
+  late final AnimationController breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+
+  WorkspaceStore get store => widget.store;
+  Map<String, dynamic> get timer => store.data['timer'] as Map<String, dynamic>;
+
+  @override
+  void dispose() {
+    breath.dispose();
+    super.dispose();
+  }
+
+  /// The app's one-second ticker finishes phases and notifies; this page shows and controls.
   void act(String action) {
-    timerAction(store.data['timer'] as Map<String, dynamic>, store.settings, action, DateTime.now().millisecondsSinceEpoch);
+    timerAction(timer, store.settings, action, DateTime.now().millisecondsSinceEpoch);
+    store.changed();
+  }
+
+  void setLength(String key, int value) {
+    store.settings[key] = value;
+    // Like the desktop app: a stopped timer picks up its new length straight away.
+    if (timer['running'] != true) timer['remainingMs'] = phaseMs('${timer['phase']}', store.settings);
     store.changed();
   }
 
   @override
   Widget build(BuildContext context) {
-    final timer = store.data['timer'] as Map<String, dynamic>;
     final running = timer['running'] == true, phase = '${timer['phase']}';
+    if (running && !breath.isAnimating && !Motion.reduced) breath.repeat(reverse: true);
+    if (!running && breath.isAnimating) breath.stop();
     final left = timerRemaining(timer, DateTime.now().millisecondsSinceEpoch);
     final total = phaseMs(phase, store.settings);
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          heading('Make a little room to focus.', 'A quiet timer that keeps time across restarts.'),
-          const SizedBox(height: 20),
-          Text(phase == 'work' ? 'FOCUS' : phase == 'longBreak' ? 'LONG BREAK' : 'TAKE A BREATHER', style: const TextStyle(letterSpacing: 2)),
-          const SizedBox(height: 18),
-          Text(clockText(left), style: const TextStyle(fontSize: 76, fontWeight: FontWeight.w300, fontFeatures: [FontFeature.tabularFigures()])),
-          SizedBox(width: 320, child: LinearProgressIndicator(value: total == 0 ? 0 : 1 - left / total)),
-          const SizedBox(height: 12),
-          Text('${timer['completed'] ?? 0} sessions completed', style: const TextStyle(color: clayMuted)),
-          const SizedBox(height: 24),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            alignment: WrapAlignment.center,
-            children: [
-              FilledButton.icon(
-                onPressed: () => act('toggle'),
-                icon: Icon(running ? Icons.pause : Icons.play_arrow),
-                label: Text(running ? 'Pause' : phase == 'work' ? 'Start focus' : 'Start break'),
+    final percent = total == 0 ? 0.0 : (left / total).clamp(0.0, 1.0);
+    final main = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ClaySegmented<String>(
+          options: const [('work', 'Focus'), ('break', 'Break')],
+          value: phase == 'work' ? 'work' : 'break',
+          onChanged: (v) => act(v),
+        ),
+        const SizedBox(height: 14),
+        AnimatedBuilder(
+          animation: breath,
+          builder: (context, child) => Container(
+            width: 260,
+            height: 260,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(color: const Color(0x75140e2c), blurRadius: 30, offset: const Offset(0, 14)),
+                if (running) BoxShadow(color: clayMint.withValues(alpha: .10 + .16 * breath.value), blurRadius: 30 + 18 * breath.value, spreadRadius: 2),
+              ],
+            ),
+            child: child,
+          ),
+          child: Clay(
+            radius: 130,
+            deep: true,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: percent),
+                duration: Motion.of(const Duration(milliseconds: 700)),
+                curve: Motion.easeOut,
+                builder: (context, value, _) => CustomPaint(
+                  painter: _RingPainter(value),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          phase == 'work' ? 'FOCUS SESSION' : phase == 'longBreak' ? 'LONG BREAK' : 'SHORT BREAK',
+                          style: const TextStyle(fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: clayMint),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(width: 180, child: FittedBox(fit: BoxFit.scaleDown, child: RollingText(clockText(left), style: const TextStyle(fontSize: 54, fontWeight: FontWeight.w300, letterSpacing: -2, height: 1.15, fontFeatures: [FontFeature.tabularFigures()])))),
+                        const SizedBox(height: 6),
+                        AnimatedSwitcher(
+                          duration: Motion.of(Motion.fast),
+                          child: Text(running ? 'Timer running' : 'Timer stopped', key: ValueKey(running), style: const TextStyle(fontSize: 11, color: clayFaint)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              OutlinedButton(onPressed: () => act('reset'), child: const Text('Reset')),
-              OutlinedButton(onPressed: () => act('skip'), child: Text(phase == 'work' ? 'Skip to break' : 'Skip to focus')),
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClayButton(tooltip: 'Reset timer', radius: 22, width: 44, height: 44, padding: EdgeInsets.zero, onTap: () => act('reset'), child: const Icon(Icons.replay_rounded)),
+            const SizedBox(width: 16),
+            ClayButton(
+              tone: running ? ClayTone.peach : ClayTone.action,
+              radius: 18,
+              width: 176,
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              onTap: () => act('toggle'),
+              child: AnimatedSwitcher(
+                duration: Motion.of(Motion.fast),
+                child: Row(
+                  key: ValueKey(running),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded), const SizedBox(width: 8), Text(running ? 'Pause session' : 'Start session')],
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            ClayButton(tooltip: 'Skip session', radius: 22, width: 44, height: 44, padding: EdgeInsets.zero, onTap: () => act('skip'), child: const Icon(Icons.skip_next_rounded)),
+          ],
+        ),
+      ],
+    );
+    final every = ((store.settings['longBreakEvery'] as num?) ?? 4).toInt();
+    final inCycle = ((timer['sessions'] as num?) ?? 0).toInt() % every;
+    Widget stepper(String key, String label, int min, int max, String unit) {
+      final value = ((store.settings[key] as num?) ?? min).toInt();
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: const TextStyle(fontSize: 12, color: clayMuted))),
+            ClayButton(tooltip: 'Less', radius: 10, width: 28, height: 28, padding: EdgeInsets.zero, onTap: value <= min ? null : () => setLength(key, value - 1), child: const Icon(Icons.remove_rounded, size: 15)),
+            SizedBox(
+              width: 58,
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: Motion.of(Motion.fast),
+                  transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
+                  child: Text('$value $unit', key: ValueKey(value), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ),
+            ClayButton(tooltip: 'More', radius: 10, width: 28, height: 28, padding: EdgeInsets.zero, onTap: value >= max ? null : () => setLength(key, value + 1), child: const Icon(Icons.add_rounded, size: 15)),
+          ],
+        ),
+      );
+    }
+
+    final side = Clay(
+      radius: 22,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Session lengths', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: -.4)),
+          const SizedBox(height: 6),
+          const Text('Shape your rhythm. Changes apply to the next session.', style: TextStyle(fontSize: 11, color: clayFaint, height: 1.6)),
+          const SizedBox(height: 12),
+          stepper('workMinutes', 'Focus', 1, 180, 'min'),
+          stepper('breakMinutes', 'Short break', 1, 60, 'min'),
+          stepper('longBreakMinutes', 'Long break', 1, 120, 'min'),
+          stepper('longBreakEvery', 'Long break every', 2, 12, 'sessions'),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < every; i++)
+                AnimatedContainer(
+                  duration: Motion.of(Motion.base),
+                  curve: Motion.spring,
+                  width: i < inCycle ? 14 : 9,
+                  height: 9,
+                  decoration: BoxDecoration(color: i < inCycle ? clayMint : clayWell, borderRadius: BorderRadius.circular(5), border: Border.all(color: clayEdge)),
+                ),
             ],
           ),
-          const SizedBox(height: 16),
-          Text('${store.settings['workMinutes']} min focus · ${store.settings['breakMinutes']} min break · change in Settings',
-              style: const TextStyle(color: clayMuted, fontSize: 12)),
+          const SizedBox(height: 8),
+          Text('${timer['completed'] ?? 0} sessions completed', style: const TextStyle(fontSize: 11, color: clayFaint)),
+          const SizedBox(height: 10),
+          const Text('Start each break yourself. The timer keeps time while the island is folded away.', style: TextStyle(fontSize: 10, color: clayFaint, height: 1.6)),
         ],
       ),
     );
+    return LayoutBuilder(
+      builder: (context, size) => size.maxWidth >= 700
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: SingleChildScrollView(child: main)),
+                const SizedBox(width: 26),
+                SizedBox(width: 270, child: SingleChildScrollView(child: side)),
+              ],
+            )
+          : SingleChildScrollView(child: Column(children: [main, const SizedBox(height: 22), side])),
+    );
   }
+}
+
+/// The timer ring: a recessed track and a mint-to-lilac progress arc with a rounded end.
+class _RingPainter extends CustomPainter {
+  final double value;
+  _RingPainter(this.value);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final ring = rect.deflate(6);
+    canvas.drawArc(ring, 0, 6.283, false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9
+      ..color = const Color(0x55201232));
+    if (value <= 0) return;
+    canvas.drawArc(ring, -1.5708, 6.283 * value, false, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9
+      ..strokeCap = StrokeCap.round
+      ..shader = const SweepGradient(colors: [clayMint, clayLilac, clayMint], transform: GradientRotation(-1.5708)).createShader(ring));
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.value != value;
+}
+
+const unitGroups = <String, Map<String, double>>{
+  'Length': {'Meters': 1, 'Kilometers': 1000, 'Centimeters': 0.01, 'Miles': 1609.344, 'Feet': 0.3048, 'Inches': 0.0254},
+  'Weight': {'Kilograms': 1, 'Grams': 0.001, 'Pounds': 0.45359237, 'Ounces': 0.028349523125},
+  'Volume': {'Liters': 1, 'Milliliters': 0.001, 'US gallons': 3.785411784, 'US cups': 0.2365882365},
+  'Temperature': {'Celsius': 1, 'Fahrenheit': 1, 'Kelvin': 1},
+};
+
+/// Unit conversion with the desktop app's fixed definitions. Returns null for invalid input.
+double? convertUnits(String group, String from, String to, double value) {
+  if (!value.isFinite) return null;
+  if (group == 'Temperature') {
+    final celsius = from == 'Celsius' ? value : from == 'Fahrenheit' ? (value - 32) * 5 / 9 : value - 273.15;
+    return to == 'Celsius' ? celsius : to == 'Fahrenheit' ? celsius * 9 / 5 + 32 : celsius + 273.15;
+  }
+  final units = unitGroups[group]!;
+  return value * units[from]! / units[to]!;
 }
 
 class ToolsPage extends StatefulWidget {
@@ -1093,57 +1277,273 @@ class ToolsPage extends StatefulWidget {
 }
 
 class _ToolsPageState extends State<ToolsPage> {
-  final text = TextEditingController();
+  final text = TextEditingController(), value = TextEditingController(text: '1'), days = TextEditingController(text: '7');
+  String tool = 'convert', group = 'Length', from = 'Meters', to = 'Feet';
+  DateTime start = DateTime.now(), end = DateTime.now();
+  double swapTurns = 0;
+
   @override
   void dispose() {
     text.dispose();
+    value.dispose();
+    days.dispose();
     super.dispose();
+  }
+
+  static const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  static String longDate(DateTime d) => '${months[d.month - 1]} ${d.day}, ${d.year}';
+  static String number(double n) {
+    final fixed = double.parse(n.toStringAsPrecision(10));
+    if (fixed == fixed.truncateToDouble() && fixed.abs() < 1e15) {
+      return fixed.toInt().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+    }
+    final parts = fixed.toString().split('.');
+    return '${parts[0].replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},')}.${parts.length > 1 ? parts[1] : ''}';
+  }
+
+  Widget dropdown(String current, List<String> items, ValueChanged<String> onChanged) => Clay(
+    tone: ClayTone.control,
+    radius: 12,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        value: current,
+        isDense: true,
+        borderRadius: BorderRadius.circular(14),
+        dropdownColor: const Color(0xff484062),
+        style: const TextStyle(fontSize: 12, color: clayText, fontWeight: FontWeight.w600),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i))],
+        onChanged: (v) => v == null ? null : onChanged(v),
+      ),
+    ),
+  );
+
+  Widget convert() {
+    final input = double.tryParse(value.text.trim());
+    final result = input == null ? null : convertUnits(group, from, to, input);
+    final units = unitGroups[group]!.keys.toList();
+    final big = const TextStyle(fontSize: 28, fontWeight: FontWeight.w300, letterSpacing: -.8);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text('What are we converting?', style: TextStyle(fontSize: 12, color: clayMuted)),
+            const SizedBox(width: 14),
+            dropdown(group, unitGroups.keys.toList(), (v) => setState(() {
+              group = v;
+              final u = unitGroups[v]!.keys.toList();
+              from = u[0];
+              to = u[1];
+            })),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('From', style: TextStyle(fontSize: 11, color: clayFaint)),
+                  TextField(
+                    controller: value,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                    style: big,
+                    decoration: const InputDecoration(filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.symmetric(vertical: 6)),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  dropdown(from, units, (v) => setState(() => from = v)),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+              child: AnimatedRotation(
+                turns: swapTurns,
+                duration: Motion.of(Motion.open),
+                curve: Motion.spring,
+                child: ClayButton(
+                  tooltip: 'Swap units',
+                  tone: ClayTone.alt,
+                  radius: 22,
+                  width: 44,
+                  height: 44,
+                  padding: EdgeInsets.zero,
+                  onTap: () => setState(() {
+                    final f = from;
+                    from = to;
+                    to = f;
+                    swapTurns += .5;
+                  }),
+                  child: const Icon(Icons.swap_horiz_rounded, color: clayMint),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('To', style: TextStyle(fontSize: 11, color: clayFaint)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: AnimatedSwitcher(
+                      duration: Motion.of(Motion.fast),
+                      transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .25), end: Offset.zero).animate(a), child: c)),
+                      child: SelectableText(result == null || !result.isFinite ? '—' : number(result), key: ValueKey('$result$to'), style: big.copyWith(color: clayMint), maxLines: 1),
+                    ),
+                  ),
+                  dropdown(to, units, (v) => setState(() => to = v)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        const Text('Offline, fixed unit definitions. Temperature uses absolute scales; volume uses US measures.', style: TextStyle(fontSize: 10, color: clayFaint)),
+      ],
+    );
+  }
+
+  Widget dates() {
+    final a = DateTime.utc(start.year, start.month, start.day), b = DateTime.utc(end.year, end.month, end.day);
+    final difference = b.difference(a).inDays;
+    final shift = int.tryParse(days.text.trim());
+    final shifted = shift == null || shift.abs() >= 365000 ? null : a.add(Duration(days: shift));
+    Widget pick(String label, DateTime current, ValueChanged<DateTime> set) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 11, color: clayFaint)),
+          const SizedBox(height: 6),
+          ClayButton(
+            tone: ClayTone.control,
+            onTap: () async {
+              final v = await showDatePicker(context: context, initialDate: current, firstDate: DateTime(1900), lastDate: DateTime(2200));
+              if (v != null) setState(() => set(v));
+            },
+            child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.event_rounded, size: 16), const SizedBox(width: 8), Text(longDate(current), style: const TextStyle(fontSize: 12))]),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [pick('From', start, (v) => start = v), const SizedBox(width: 18), pick('To', end, (v) => end = v)]),
+        const SizedBox(height: 18),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: difference.abs().toDouble()),
+              duration: Motion.of(Motion.open),
+              curve: Motion.easeOut,
+              builder: (context, v, _) => Text('${v.round()}', style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: clayMint)),
+            ),
+            const SizedBox(width: 12),
+            Text('calendar days ${difference < 0 ? 'before' : 'between'}', style: const TextStyle(fontSize: 13, color: clayMuted)),
+          ],
+        ),
+        const Divider(height: 28),
+        Row(
+          children: [
+            const Text('Add or subtract days', style: TextStyle(fontSize: 11, color: clayFaint)),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 110,
+              child: TextField(controller: days, keyboardType: const TextInputType.numberWithOptions(signed: true), onChanged: (_) => setState(() {})),
+            ),
+            const SizedBox(width: 14),
+            const Icon(Icons.arrow_forward_rounded, size: 16, color: clayFaint),
+            const SizedBox(width: 14),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: Motion.of(Motion.fast),
+                child: Text(shifted == null ? 'Choose a date and number of days' : longDate(shifted), key: ValueKey(shifted), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        const Text('Calendar-day arithmetic, without daylight-saving surprises. The start day is excluded.', style: TextStyle(fontSize: 10, color: clayFaint)),
+      ],
+    );
+  }
+
+  Widget textTool() {
+    final words = text.text.trim().isEmpty ? 0 : text.text.trim().split(RegExp(r'\s+')).length;
+    final lines = text.text.isEmpty ? 0 : text.text.split('\n').length;
+    void apply(String Function(String) change) => setState(() => text.text = change(text.text));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(controller: text, maxLines: 8, minLines: 8, maxLength: 200000, decoration: const InputDecoration(hintText: 'Enter or paste text', counterText: ''), onChanged: (_) => setState(() {})),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: Text('$words words · ${text.text.length} characters · $lines lines', style: const TextStyle(fontSize: 11, color: clayFaint))),
+            ClayButton(
+              tone: ClayTone.action,
+              onTap: () async {
+                await Clipboard.setData(ClipboardData(text: text.text));
+                if (mounted) notice(context, 'Text copied.');
+              },
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.copy_rounded, size: 15), SizedBox(width: 6), Text('Copy', style: TextStyle(fontSize: 12))]),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final (label, change) in <(String, String Function(String))>[
+              ('UPPERCASE', (t) => t.toUpperCase()),
+              ('lowercase', (t) => t.toLowerCase()),
+              ('Title Case', (t) => t.toLowerCase().replaceAllMapped(RegExp(r'(^|\s)(\S)'), (m) => '${m[1]}${m[2]!.toUpperCase()}')),
+              ('Clean spaces', (t) => t.trim().replaceAll(RegExp(r'[ \t]+'), ' ')),
+            ])
+              ClayButton(onTap: () => apply(change), child: Text(label, style: const TextStyle(fontSize: 12))),
+          ],
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        heading(
-          'The little things, handled.',
-          'Quick text tools, entirely on this device.',
-        ),
-        TextField(
-          controller: text,
-          maxLines: 8,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(labelText: 'Your text'),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          '${text.text.length} characters · ${text.text.trim().isEmpty ? 0 : text.text.trim().split(RegExp(r'\s+')).length} words',
-        ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
+        Row(
           children: [
-            for (final name in ['UPPERCASE', 'lowercase', 'Clean spaces'])
-              OutlinedButton(
-                onPressed: () => setState(
-                  () => text.text = name == 'UPPERCASE'
-                      ? text.text.toUpperCase()
-                      : name == 'lowercase'
-                      ? text.text.toLowerCase()
-                      : text.text.trim().replaceAll(RegExp(r'[ \t]+'), ' '),
-                ),
-                child: Text(name),
-              ),
-            FilledButton.icon(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: text.text));
-                if (context.mounted) notice(context, 'Text copied.');
-              },
-              icon: const Icon(Icons.copy),
-              label: const Text('Copy'),
+            const Expanded(child: Text('Utilities', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: -.4))),
+            ClaySegmented<String>(
+              options: const [('convert', 'Convert'), ('dates', 'Dates'), ('text', 'Text')],
+              value: tool,
+              onChanged: (v) => setState(() => tool = v),
             ),
           ],
+        ),
+        const SizedBox(height: 20),
+        AnimatedSwitcher(
+          duration: Motion.of(Motion.base),
+          switchInCurve: Motion.easeOut,
+          transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .04), end: Offset.zero).animate(a), child: c)),
+          child: Clay(
+            key: ValueKey(tool),
+            radius: 22,
+            padding: const EdgeInsets.all(22),
+            child: switch (tool) {
+              'dates' => dates(),
+              'text' => textTool(),
+              _ => convert(),
+            },
+          ),
         ),
       ],
     ),
