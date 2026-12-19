@@ -60,6 +60,10 @@ class FlutterWindow : public Win32Window {
   void ApplyGlass(bool glass);
   void ShapeWindow(int width, int height);
   void MorphStep();
+  // The app in use before the island was hovered.
+  HWND last_app_ = nullptr;
+  HWINEVENTHOOK foreground_hook_ = nullptr;
+  static FlutterWindow* self_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

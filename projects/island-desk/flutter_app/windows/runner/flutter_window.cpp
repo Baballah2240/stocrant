@@ -174,7 +174,7 @@ void FlutterWindow::OpenSticky(const std::string& id, const std::wstring& title,
     rect.right = rect.left + w; rect.bottom = rect.top + h;
   }
   auto* sticky = new Sticky{this, id, title.empty() ? L"Note" : title};
-  HWND hwnd = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_LAYERED, L"IslandDeskSticky", sticky->title.c_str(),
+  HWND hwnd = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TOPMOST, L"IslandDeskSticky", sticky->title.c_str(),
                              WS_POPUP | WS_THICKFRAME | WS_CLIPCHILDREN, rect.left, rect.top,
                              rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr,
                              GetModuleHandle(nullptr), sticky);
@@ -460,7 +460,7 @@ void FlutterWindow::Place(const std::string& mode, int offset_y) {
   const auto scale = [dpi](int value) { return MulDiv(value, dpi, 96); };
   int width = 1000, height = 720;
   if (mode == "compact") { width = 360; height = 52; }
-  else if (mode == "preview") { width = 420; height = 330; }
+  else if (mode == "preview") { width = 420; height = 410; }
   else if (mode == "capture") { width = 560; height = 150; }
   width = (std::min)(scale(width), static_cast<int>(area.right - area.left));
   height = (std::min)(scale(height), static_cast<int>(area.bottom - area.top));
@@ -596,6 +596,34 @@ bool FlutterWindow::OnCreate() {
     } else if (method == "stickyClose") {
       CloseSticky(Arg<std::string>(args, "id").value_or(""));
       result->Success();
+    } else if (method == "foregroundApp") {
+      // The app you were working in before pointing at the island.
+      flutter::EncodableMap app;
+      if (last_app_ && IsWindow(last_app_)) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(last_app_, &pid);
+        std::wstring path(MAX_PATH, L'\0');
+        DWORD size = MAX_PATH;
+        if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+          if (QueryFullProcessImageName(process, 0, path.data(), &size)) path.resize(size); else path.clear();
+          CloseHandle(process);
+        } else {
+          path.clear();
+        }
+        const int length = GetWindowTextLength(last_app_);
+        std::wstring title(length + 1, L'\0');
+        GetWindowText(last_app_, title.data(), length + 1);
+        title.resize(length);
+        app[flutter::EncodableValue("path")] = flutter::EncodableValue(Narrow(path));
+        app[flutter::EncodableValue("title")] = flutter::EncodableValue(Narrow(title));
+      }
+      result->Success(flutter::EncodableValue(app));
+    } else if (method == "activateApp") {
+      if (last_app_ && IsWindow(last_app_)) {
+        if (IsIconic(last_app_)) ShowWindow(last_app_, SW_RESTORE);
+        SetForegroundWindow(last_app_);
+      }
+      result->Success();
     } else if (method == "quit") {
       quitting_ = true;
       result->Success();
@@ -605,6 +633,14 @@ bool FlutterWindow::OnCreate() {
     }
   });
   AddTray();
+  // Remember the last app window you used (not the island or a sticky), for "Working in".
+  self_ = this;
+  foreground_hook_ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr,
+      [](HWINEVENTHOOK, DWORD, HWND hwnd, LONG, LONG, DWORD, DWORD) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        if (self_ && hwnd && pid != GetCurrentProcessId() && GetWindowTextLength(hwnd) > 0) self_->last_app_ = hwnd;
+      }, 0, 0, WINEVENT_OUTOFCONTEXT);
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
@@ -613,7 +649,11 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+FlutterWindow* FlutterWindow::self_ = nullptr;
+
 void FlutterWindow::OnDestroy() {
+  if (foreground_hook_) UnhookWinEvent(foreground_hook_);
+  self_ = nullptr;
   while (!stickies_.empty()) CloseSticky(stickies_.begin()->first, false);
   for (int id = 1; id <= kHotkeyCount; id++) UnregisterHotKey(GetHandle(), id);
   if (tray_added_) Shell_NotifyIcon(NIM_DELETE, &tray_);

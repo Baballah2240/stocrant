@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.17.0';
+const appVersion = '0.18.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -349,8 +349,12 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     }
   }
 
+  bool holding = false, pointerInside = false;
+
   void hover(bool inside) {
+    pointerInside = inside;
     hoverTimer?.cancel();
+    if (!inside && holding) return;  // dragging a slider in the card
     if (inside && mode == IslandMode.compact) {
       hoverTimer = Timer(const Duration(milliseconds: 250), () => setMode(IslandMode.preview));
     } else if (!inside && mode == IslandMode.preview) {
@@ -421,8 +425,20 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
             weather: weather,
             battery: battery,
             onHover: hover,
+            onHold: (v) {
+              holding = v;
+              if (!v && !pointerInside) hover(false);
+            },
             onOpen: () => setMode(IslandMode.expanded),
+            onOpenTab: (tab) {
+              goTo(labels.indexOf(tab).clamp(0, labels.length - 1));
+              unawaited(setMode(IslandMode.expanded));
+            },
             onFocusToggle: focusToggle,
+            onFocusSkip: () {
+              timerAction(store.data['timer'] as Map<String, dynamic>, settings, 'skip', DateTime.now().millisecondsSinceEpoch);
+              store.changed();
+            },
           ),
           IslandMode.capture => QuickCapture(
             key: ValueKey(captureKind),
@@ -452,8 +468,8 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
         alignment: compact ? Alignment.center : Alignment.topCenter,
         minWidth: compact ? 360 : 420,
         maxWidth: compact ? 360 : 420,
-        minHeight: compact ? 52 : 330,
-        maxHeight: compact ? 52 : 330,
+        minHeight: compact ? 52 : 410,
+        maxHeight: compact ? 52 : 410,
         child: child,
       ),
     );

@@ -22,6 +22,19 @@ String dateLabel(DateTime t) {
   return '${days[t.weekday - 1]}, ${months[t.month - 1]} ${t.day}';
 }
 
+String fullDate(DateTime t) {
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return '${days[t.weekday - 1]}, ${months[t.month - 1]} ${t.day}';
+}
+
+String dueLabel(String value) {
+  if (value.isEmpty) return '';
+  final d = parseDate(value);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${months[d.month - 1]} ${d.day}';
+}
+
 /// Small moving bars shown while music plays.
 class MusicBars extends StatefulWidget {
   final bool playing;
@@ -135,6 +148,9 @@ class CompactIsland extends StatelessWidget {
 }
 
 /// The hover card: today, music, hardware and quick controls.
+/// The hover card: everything at a glance on the first page — time and date, focus progress,
+/// the app you're working in, what's playing, your next tasks and quick controls. Music and
+/// hardware have their own pages (scroll or click the dots). Everything is clickable.
 class PreviewIsland extends StatefulWidget {
   final DateTime now;
   final WorkspaceStore store;
@@ -142,8 +158,11 @@ class PreviewIsland extends StatefulWidget {
   final Weather? weather;
   final Battery? battery;
   final ValueChanged<bool> onHover;
+  final ValueChanged<bool> onHold;
   final VoidCallback onOpen;
+  final ValueChanged<String> onOpenTab;
   final VoidCallback onFocusToggle;
+  final VoidCallback onFocusSkip;
   const PreviewIsland({
     super.key,
     required this.now,
@@ -152,8 +171,11 @@ class PreviewIsland extends StatefulWidget {
     required this.weather,
     required this.battery,
     required this.onHover,
+    required this.onHold,
     required this.onOpen,
+    required this.onOpenTab,
     required this.onFocusToggle,
+    required this.onFocusSkip,
   });
   @override
   State<PreviewIsland> createState() => _PreviewIslandState();
@@ -164,12 +186,19 @@ class _PreviewIslandState extends State<PreviewIsland> {
   Stats? stats;
   int? brightness, volume;
   bool? night;
+  int? mutedFrom;
+  ForegroundApp? app;
   String error = '';
+  int? pendingVolume;
+  bool sendingVolume = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.system.media.active) page = 'music';
+    ForegroundApp.current().then((v) => mounted ? setState(() => app = v) : null);
+    widget.system.brightness().then((v) => mounted ? setState(() => brightness = v) : null);
+    widget.system.nightLight().then((v) => mounted ? setState(() => night = v) : null);
+    widget.system.volume().then((v) => mounted ? setState(() => volume = v) : null);
   }
 
   @override
@@ -186,17 +215,47 @@ class _PreviewIslandState extends State<PreviewIsland> {
     widget.system.watchStats(next == 'hardware', (s) {
       if (mounted) setState(() => stats = s);
     });
-    if (next == 'controls') {
-      widget.system.brightness().then((v) => mounted ? setState(() => brightness = v) : null);
-      widget.system.nightLight().then((v) => mounted ? setState(() => night = v) : null);
-      widget.system.volume().then((v) => mounted ? setState(() => volume = v) : null);
-    }
+  }
+
+  /// Volume follows the slider while you drag: one change at a time, always the latest value.
+  void setVolume(int level) {
+    setState(() => volume = level);
+    pendingVolume = level;
+    if (sendingVolume) return;
+    sendingVolume = true;
+    () async {
+      while (pendingVolume != null) {
+        final next = pendingVolume!;
+        pendingVolume = null;
+        final actual = await widget.system.volume(next);
+        if (actual == null && mounted) setState(() => error = 'Could not change the volume.');
+      }
+      sendingVolume = false;
+    }();
+  }
+
+  void toggleTask(Map<String, dynamic> task) {
+    final next = task['repeat'] == null ? {...task, 'done': true} : completeTask(task);
+    widget.store.setRows('tasks', [for (final t in widget.store.rows('tasks')) t['id'] == task['id'] ? next : t]);
+  }
+
+  /// A row or label that highlights on hover and does something on click.
+  Widget tap(Widget child, VoidCallback onTap, {String? tooltip, EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 6, vertical: 4)}) {
+    Widget w = InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      hoverColor: Colors.white.withValues(alpha: .08),
+      splashColor: Colors.white.withValues(alpha: .1),
+      child: Padding(padding: padding, child: child),
+    );
+    if (tooltip != null) w = Tooltip(message: tooltip, child: w);
+    return w;
   }
 
   @override
   Widget build(BuildContext context) {
     final media = widget.system.media;
-    final pages = ['today', if (media.active) 'music', 'hardware', 'controls'];
+    final pages = ['today', if (media.active) 'music', 'hardware'];
     if (!pages.contains(page)) page = 'today';
     return MouseRegion(
       onEnter: (_) => widget.onHover(true),
@@ -204,6 +263,10 @@ class _PreviewIslandState extends State<PreviewIsland> {
       child: Material(
         type: MaterialType.transparency,
         child: Listener(
+          // Keep the card open while a slider or button is held, even if the pointer slips outside.
+          onPointerDown: (_) => widget.onHold(true),
+          onPointerUp: (_) => widget.onHold(false),
+          onPointerCancel: (_) => widget.onHold(false),
           // The mouse wheel switches pages, like the desktop island.
           onPointerSignal: (event) {
             if (event is PointerScrollEvent) {
@@ -212,20 +275,45 @@ class _PreviewIslandState extends State<PreviewIsland> {
             }
           },
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Text(timeLabel(widget.now), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 10),
-                    Text(dateLabel(widget.now), style: const TextStyle(color: clayMuted)),
-                    const Spacer(),
-                    if (widget.weather != null) Text('${widget.weather!.icon} ${widget.weather!.temp}° ${widget.weather!.city}', style: const TextStyle(color: clayMuted)),
+                    Flexible(
+                      child: tap(
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(timeLabel(widget.now), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+                            const SizedBox(width: 10),
+                            Flexible(child: Text(fullDate(widget.now), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: clayMuted, fontSize: 12))),
+                          ],
+                        ),
+                        widget.onOpen,
+                        tooltip: 'Open workspace',
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    if (widget.weather != null)
+                      tap(
+                        Text('${widget.weather!.icon} ${widget.weather!.temp}°', style: const TextStyle(color: clayText, fontSize: 13)),
+                        () => widget.onOpenTab('Settings'),
+                        tooltip: '${widget.weather!.city} · change city in Settings',
+                      ),
+                    if (widget.battery != null)
+                      tap(
+                        Text('${widget.battery!.charging ? '⚡' : ''}${widget.battery!.level}%',
+                            style: TextStyle(fontSize: 13, color: widget.battery!.level <= 15 && !widget.battery!.charging ? Colors.red.shade300 : clayMuted)),
+                        () => open('hardware'),
+                        tooltip: widget.battery!.charging ? 'Charging' : widget.battery!.onAC ? 'Plugged in' : 'On battery',
+                      ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: Motion.of(Motion.base),
@@ -239,20 +327,20 @@ class _PreviewIslandState extends State<PreviewIsland> {
                       child: switch (page) {
                         'music' => music(media),
                         'hardware' => hardware(),
-                        'controls' => controls(),
-                        _ => today(),
+                        _ => today(media),
                       },
                     ),
                   ),
                 ),
-                if (error.isNotEmpty) Text(error, style: TextStyle(color: Colors.red.shade300, fontSize: 12)),
+                if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 6), child: Text(error, style: TextStyle(color: Colors.red.shade300, fontSize: 11))),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    const SizedBox(width: 4),
                     for (final p in pages)
                       Tooltip(
                         message: p[0].toUpperCase() + p.substring(1),
                         child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
                           onTap: () => open(p),
                           child: AnimatedContainer(
                             duration: Motion.of(Motion.open),
@@ -276,45 +364,230 @@ class _PreviewIslandState extends State<PreviewIsland> {
     );
   }
 
-  Widget today() {
+  Widget today(MediaState media) {
     final store = widget.store, today = localDate(widget.now);
-    final pending = visibleTasks(store.rows('tasks'), 'all', today).take(3).toList();
+    final pending = visibleTasks(store.rows('tasks'), 'all', today).where((t) => t['done'] != true).take(3).toList();
     final timer = store.data['timer'] as Map<String, dynamic>;
     final running = timer['running'] == true;
+    final now = widget.now.millisecondsSinceEpoch;
+    final left = timerRemaining(timer, now), total = phaseMs('${timer['phase']}', store.settings);
+    final progress = total <= 0 ? 0.0 : (1 - left / total).clamp(0.0, 1.0);
+    final work = timer['phase'] == 'work';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (pending.isEmpty) const Text('Nothing pending. A clear day.', style: TextStyle(color: clayMuted)),
-        for (final t in pending)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
+        // Focus: always visible; glows mint while running, with live progress.
+        AnimatedContainer(
+          duration: Motion.of(Motion.base),
+          padding: const EdgeInsets.fromLTRB(8, 4, 4, 6),
+          decoration: BoxDecoration(
+            color: running ? clayMint.withValues(alpha: .12) : Colors.white.withValues(alpha: .05),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: running ? clayMint.withValues(alpha: .35) : Colors.white.withValues(alpha: .1)),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: tap(
+                      Row(children: [
+                        Icon(work ? Icons.center_focus_strong_rounded : Icons.coffee_rounded, size: 16, color: running ? clayMint : clayMuted),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text(running ? (work ? 'Focusing' : 'On a break') : (work ? 'Focus ready' : 'Break ready'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+                        const SizedBox(width: 8),
+                        Text(clockText(left), style: TextStyle(fontSize: 13, color: running ? clayMint : clayMuted, fontFeatures: const [FontFeature.tabularFigures()])),
+                      ]),
+                      () => widget.onOpenTab('Focus'),
+                      tooltip: 'Open Focus',
+                    ),
+                  ),
+                  GlassChip.icon(tooltip: running ? 'Pause' : 'Start', onTap: widget.onFocusToggle, child: Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18)),
+                  const SizedBox(width: 6),
+                  GlassChip.icon(tooltip: 'Skip to ${work ? 'break' : 'focus'}', onTap: widget.onFocusSkip, child: const Icon(Icons.skip_next_rounded, size: 18)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: progress),
+                    duration: Motion.of(Motion.base),
+                    builder: (context, v, _) => LinearProgressIndicator(value: v, minHeight: 4, color: running ? clayMint : clayLilac, backgroundColor: Colors.white.withValues(alpha: .08)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        // What's going on: the app you're working in and anything playing.
+        if (app != null)
+          tap(
+            Row(children: [
+              const Icon(Icons.window_rounded, size: 15, color: clayLilac),
+              const SizedBox(width: 8),
+              Flexible(child: Text('Working in ${app!.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+              if (app!.title.isNotEmpty && app!.title != app!.name) ...[
+                const SizedBox(width: 6),
+                Expanded(child: Text(app!.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: clayFaint))),
+              ] else
+                const Spacer(),
+            ]),
+            ForegroundApp.activate,
+            tooltip: 'Switch back to ${app!.name}',
+          ),
+        if (media.active)
+          tap(
+            Row(children: [
+              MusicBars(playing: media.playing),
+              const SizedBox(width: 8),
+              Expanded(child: Text('${media.title}${media.artist.isEmpty ? '' : ' · ${media.artist}'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
+              InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: () => widget.system.mediaCommand('toggle'),
+                child: Padding(padding: const EdgeInsets.all(2), child: Icon(media.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18)),
+              ),
+            ]),
+            () => open('music'),
+            tooltip: 'Now playing',
+          ),
+        const SizedBox(height: 2),
+        // Next tasks: tick the circle to finish one, click the text to open Tasks.
+        if (pending.isEmpty)
+          tap(const Text('Nothing pending. A clear day.', style: TextStyle(color: clayMuted, fontSize: 12)), () => widget.onOpenTab('Tasks'))
+        else
+          for (final t in pending)
+            Row(
               children: [
-                Icon(Icons.circle, size: 8, color: t['priority'] == 'high' ? Colors.red.shade300 : clayMint),
-                const SizedBox(width: 8),
-                Expanded(child: Text('${t['text']}', maxLines: 1, overflow: TextOverflow.ellipsis)),
-                if ('${t['due']}'.isNotEmpty)
-                  Text('${t['due']}' == today ? 'Today' : '${t['due']}'.substring(5),
-                      style: TextStyle(color: '${t['due']}'.compareTo(today) < 0 ? Colors.red.shade300 : clayMuted, fontSize: 12)),
+                Tooltip(
+                  message: 'Complete',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: () => toggleTask(t),
+                    child: Padding(
+                      padding: const EdgeInsets.all(5),
+                      child: Container(
+                        width: 13,
+                        height: 13,
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: t['priority'] == 'high' ? Colors.red.shade300 : clayMint, width: 1.6)),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: tap(
+                    Row(children: [
+                      Expanded(child: Text('${t['text']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
+                      if ('${t['due'] ?? ''}'.isNotEmpty)
+                        Text('${t['due']}' == today ? 'Today' : dueLabel('${t['due']}'),
+                            style: TextStyle(color: '${t['due']}'.compareTo(today) < 0 ? Colors.red.shade300 : clayMuted, fontSize: 11)),
+                    ]),
+                    () => widget.onOpenTab('Tasks'),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                  ),
+                ),
               ],
             ),
-          ),
         const Spacer(),
-        Row(
-          children: [
-            Text('${timer['phase'] == 'work' ? 'Focus' : 'Break'} ${clockText(timerRemaining(timer, widget.now.millisecondsSinceEpoch))}',
-                style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
-            const SizedBox(width: 8),
-            GlassChip.icon(
-              tooltip: running ? 'Pause focus' : 'Start focus',
-              onTap: widget.onFocusToggle,
-              child: Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded),
-            ),
-          ],
+        // Quick controls, right here on the first page.
+        sliderRow(
+          volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+          volume == 0 ? 'Unmute' : 'Mute',
+          volume,
+          () {
+            if (volume == null) return;
+            if (volume! > 0) {
+              mutedFrom = volume;
+              setVolume(0);
+            } else {
+              setVolume(mutedFrom ?? 40);
+            }
+          },
+          setVolume,
+          null,
+        ),
+        sliderRow(
+          Icons.brightness_6_rounded,
+          'Brightness',
+          brightness,
+          null,
+          (v) => setState(() => brightness = v),
+          (v) => widget.system.setBrightness(v).catchError((Object e) {
+            if (mounted) setState(() => error = '$e'.replaceFirst('Exception: ', ''));
+          }),
+          unsupported: 'Use your monitor buttons',
+          trailing: night == null
+              ? null
+              : Tooltip(
+                  message: 'Night Light',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(99),
+                    onTap: () async {
+                      try {
+                        await widget.system.setNightLight(!night!);
+                        if (mounted) setState(() => night = !night!);
+                      } catch (e) {
+                        if (mounted) setState(() => error = '$e'.replaceFirst('Exception: ', ''));
+                      }
+                    },
+                    child: AnimatedContainer(
+                      duration: Motion.of(Motion.fast),
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: night! ? const Color(0xffffc98a).withValues(alpha: .3) : Colors.white.withValues(alpha: .06),
+                        border: Border.all(color: night! ? const Color(0xffffc98a) : Colors.white.withValues(alpha: .2)),
+                      ),
+                      child: Icon(Icons.nightlight_round, size: 14, color: night! ? const Color(0xffffc98a) : clayMuted),
+                    ),
+                  ),
+                ),
         ),
       ],
     );
   }
+
+  Widget sliderRow(IconData icon, String tooltip, int? value, VoidCallback? onIcon, ValueChanged<int> onChanged, ValueChanged<int>? onEnd,
+      {String unsupported = 'Not available', Widget? trailing}) => SizedBox(
+    height: 32,
+    child: Row(
+      children: [
+        Tooltip(
+          message: tooltip,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(99),
+            onTap: onIcon,
+            child: Padding(padding: const EdgeInsets.all(5), child: Icon(icon, size: 17, color: clayText)),
+          ),
+        ),
+        Expanded(
+          child: value == null
+              ? Padding(padding: const EdgeInsets.only(left: 12), child: Text(unsupported, style: const TextStyle(color: clayFaint, fontSize: 11)))
+              : SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 5,
+                    activeTrackColor: clayText,
+                    inactiveTrackColor: Colors.white.withValues(alpha: .15),
+                    thumbColor: Colors.white,
+                    overlayColor: Colors.white.withValues(alpha: .12),
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                  ),
+                  child: Slider(
+                    value: value.toDouble().clamp(0, 100),
+                    max: 100,
+                    onChanged: (v) => onChanged(v.round()),
+                    onChangeEnd: onEnd == null ? null : (v) => onEnd(v.round()),
+                  ),
+                ),
+        ),
+        SizedBox(width: 34, child: Text(value == null ? '' : '$value', textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, color: clayMuted, fontFeatures: [FontFeature.tabularFigures()]))),
+        if (trailing != null) ...[const SizedBox(width: 6), trailing],
+      ],
+    ),
+  );
 
   Widget music(MediaState media) {
     final now = widget.now.millisecondsSinceEpoch;
@@ -386,62 +659,6 @@ class _PreviewIslandState extends State<PreviewIsland> {
     );
   }
 
-  Widget controls() => Column(
-    children: [
-      Row(
-        children: [
-          const Icon(Icons.brightness_6_rounded, size: 18),
-          Expanded(
-            child: Slider(
-              value: (brightness ?? 0).toDouble(),
-              max: 100,
-              onChanged: brightness == null ? null : (v) => setState(() => brightness = v.round()),
-              onChangeEnd: (v) => widget.system.setBrightness(v.round()).catchError((Object e) {
-                if (mounted) setState(() => error = '$e'.replaceFirst('Exception: ', ''));
-              }),
-            ),
-          ),
-          if (brightness == null) const Text('Not supported', style: TextStyle(color: clayMuted, fontSize: 12)),
-        ],
-      ),
-      Row(
-        children: [
-          const Icon(Icons.volume_up_rounded, size: 18),
-          Expanded(
-            child: Slider(
-              value: (volume ?? 0).toDouble(),
-              max: 100,
-              onChanged: volume == null ? null : (v) => setState(() => volume = v.round()),
-              onChangeEnd: (v) => widget.system.volume(v.round()),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 6),
-      Row(children: [
-        const Icon(Icons.nightlight_round, size: 18),
-        const SizedBox(width: 12),
-        const Expanded(child: Text('Night Light')),
-        ClaySwitch(
-        label: 'Night Light',
-        value: night ?? false,
-        onChanged: night == null
-            ? null
-            : (v) async {
-                try {
-                  await widget.system.setNightLight(v);
-                  setState(() => night = v);
-                } catch (e) {
-                  setState(() => error = '$e'.replaceFirst('Exception: ', ''));
-                }
-              },
-      ),
-      ]),
-      const SizedBox(height: 8),
-      if (widget.battery != null)
-        Text('Battery ${widget.battery!.level}%${widget.battery!.charging ? ' · charging' : widget.battery!.onAC ? ' · plugged in' : ''}', style: const TextStyle(color: clayMuted)),
-    ],
-  );
 }
 
 /// Ctrl+Alt+Space / N / T from any app.

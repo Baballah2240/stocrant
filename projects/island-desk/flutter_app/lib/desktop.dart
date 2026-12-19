@@ -147,3 +147,40 @@ int _virtualKey(String name) {
       }[name] ??
       0;
 }
+
+/// The app window you used last (not Island Desk), so the island can show "Working in".
+class ForegroundApp {
+  final String name, title;
+  const ForegroundApp(this.name, this.title);
+
+  static const _friendly = {
+    'chrome': 'Chrome', 'msedge': 'Edge', 'firefox': 'Firefox', 'brave': 'Brave', 'opera': 'Opera',
+    'code': 'VS Code', 'explorer': 'File Explorer', 'winword': 'Word', 'excel': 'Excel', 'powerpnt': 'PowerPoint',
+    'outlook': 'Outlook', 'olk': 'Outlook', 'teams': 'Teams', 'ms-teams': 'Teams', 'slack': 'Slack', 'discord': 'Discord',
+    'spotify': 'Spotify', 'notepad': 'Notepad', 'windowsterminal': 'Terminal', 'powershell': 'PowerShell',
+    'cmd': 'Command Prompt', 'figma': 'Figma', 'whatsapp': 'WhatsApp', 'telegram': 'Telegram', 'vlc': 'VLC',
+    'photoshop': 'Photoshop', 'acrobat': 'Acrobat', 'zoom': 'Zoom', 'claude': 'Claude', 'applicationframehost': 'App',
+  };
+
+  static String friendlyName(String path) {
+    final file = path.split(RegExp(r'[\\/]')).last;
+    final stem = file.toLowerCase().endsWith('.exe') ? file.substring(0, file.length - 4) : file;
+    return _friendly[stem.toLowerCase()] ?? (stem.isEmpty ? '' : stem[0].toUpperCase() + stem.substring(1));
+  }
+
+  static Future<ForegroundApp?> current() async {
+    if (!Desktop.available) return null;
+    try {
+      final map = await const MethodChannel('islanddesk/platform').invokeMapMethod<String, Object?>('foregroundApp');
+      if (map == null || map['path'] == null) return null;
+      final name = friendlyName('${map['path']}');
+      return name.isEmpty ? null : ForegroundApp(name, '${map['title'] ?? ''}');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> activate() async {
+    if (Desktop.available) await const MethodChannel('islanddesk/platform').invokeMethod<void>('activateApp');
+  }
+}

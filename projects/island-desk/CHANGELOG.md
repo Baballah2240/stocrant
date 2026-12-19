@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Flutter 0.18.0: the first hover page shows everything at once: time and full date, weather and battery, a focus strip with live progress (start/pause and skip), "Working in" the app you were using (click to switch back), what's playing (play/pause), your next three tasks (tick to complete, click to open Tasks), and quick controls: volume (with mute), brightness and Night Light. The separate Controls page is gone.
+- Volume control fixed: it now changes while you drag (not only on release), loads with the card, and the card stays open while you hold a slider even if the pointer slips outside.
+- Everything in the card is clickable: time and date open the workspace, weather opens Settings, battery opens Hardware, focus opens Focus.
+- Desktop sticky notes stay on top, so they no longer disappear behind other windows when you click elsewhere.
+
 - Flutter 0.17.0: the island is liquid glass, like iOS: a see-through pill with a bright rim, a lens sheen along the top and a soft light that follows the pointer. Corners are truly rounded; the desktop shows through.
 - Hovering the island morphs it smoothly: the pill grows into the card with a slight springy overshoot and shrinks back the same way, while the content fades across. The card has animated page dots, sliding pages and glass buttons.
 - Settings are clay: grouped cards (Island, Shortcuts, Your data, Alerts and motion, Focus lengths, Weather) in two columns, clay switches with a springy knob, round steppers, and a new Reduce motion switch.
