@@ -1,5 +1,9 @@
 # Mobile updates
 
+## Repeating tasks
+
+- Ticking a repeating task on the phone moves it to its next date instead of closing it. The task list shows a ↻ badge with how often it repeats.
+
 ## Task reminder sync
 
 - Phone task edits preserve weekday schedules and delivery history for reminders created on Windows.

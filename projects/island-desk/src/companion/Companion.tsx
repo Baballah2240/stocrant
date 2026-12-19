@@ -356,7 +356,7 @@ function TasksView({ tasks, run }: { tasks: Task[]; run: Run }) {
     </form>
     {shown.map(task => <div className={`c-card task ${task.done ? "done" : ""}`} key={task.id}>
       <button className={`check prio ${task.priority}`} aria-label={task.done ? "Mark not done" : "Mark done"} onClick={() => void run({ type: "task-save", task: { id: task.id, done: !task.done } })}>{task.done && <Icon name="check" size={14}/>}</button>
-      <span className="task-text">{task.text}{task.due && <small className={task.due < today && !task.done ? "late" : ""}>{task.due === today ? "Today" : task.due < today ? `Overdue · ${task.due.slice(5)}` : task.due.slice(5)}</small>}</span>
+      <span className="task-text">{task.text}{task.repeat && <small title="Repeats">↻ {task.repeat}</small>}{task.due && <small className={task.due < today && !task.done ? "late" : ""}>{task.due === today ? "Today" : task.due < today ? `Overdue · ${task.due.slice(5)}` : task.due.slice(5)}</small>}</span>
       <button className="round small ghost" aria-label="Delete task" onClick={() => void run({ type: "task-delete", id: task.id })}><Icon name="close" size={14}/></button>
     </div>)}
     {!shown.length && <p className="muted center-text">{filter === "done" ? "Nothing finished yet." : "All clear."}</p>}

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Deleting a note, task or shortcut shows an **Undo** button in the message for a few seconds. Undo brings the item back without touching edits made since.
+- Tasks can repeat daily, on weekdays, weekly or monthly. Completing one moves it to its next date (never into the past) and moves a one-off reminder with it. Works the same when ticked on the phone, and repeats are kept in backups.
+
+## 0.9.4 (2026-12-19)
+
+Collects the changes released as 0.9.1–0.9.4, which were not written up separately.
+
 - Windows island and expanded header now show the actual battery percentage with charging, plugged-in/full and low-battery states. Battery reads are read-only, run without a console window and hide gracefully when Windows reports no battery.
 
 - Refined Windows colors with blue-charcoal surfaces, softer mint/lavender accents, clearer secondary text and a quieter shadow. Light appearance keeps dark readable ink and stronger surface borders.

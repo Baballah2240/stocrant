@@ -2,7 +2,9 @@ export type Tab = "translation" | "notes" | "tasks" | "calculator" | "focus" | "
 export type Mode = "compact" | "preview" | "expanded";
 export interface StickyBounds { x: number; y: number; width: number; height: number }
 export interface Note { id: string; title: string; body: string; pinned: boolean; checklist: boolean; updatedAt: number; sticky?: StickyBounds | null }
-export interface Task { id: string; text: string; done: boolean; priority: "low" | "medium" | "high"; due: string; reminderAt: string; reminderDays?: number[]; reminderLastAt?: number; notified: boolean; createdAt: number }
+export interface Task { id: string; text: string; done: boolean; priority: "low" | "medium" | "high"; due: string; reminderAt: string; reminderDays?: number[]; reminderLastAt?: number; repeat?: Repeat; notified: boolean; createdAt: number }
+export type Repeat = "daily" | "weekdays" | "weekly" | "monthly";
+export const repeats: readonly Repeat[] = ["daily", "weekdays", "weekly", "monthly"];
 export interface Calculation { id: string; expression: string; result: string; at: number }
 export interface Shortcut { id: string; name: string; target: string; kind: "website" | "app" | "folder" }
 export interface Settings { alwaysOnTop: boolean; launchAtStartup: boolean; reducedMotion: boolean; displayId: number | null; offsetX: number; offsetY: number; scale: number; globalShortcut: string; workMinutes: number; breakMinutes: number; longBreakMinutes: number; longBreakEvery: number; sound: boolean; notifications: boolean; windowsNotifications: boolean; dimOnHover: boolean; companion: boolean; weatherCity: string }
@@ -35,6 +37,24 @@ export function timerAction(store: Store, action: "toggle" | "reset" | "skip" | 
 }
 export const localDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 export const timeText = (ms: number) => { const seconds = Math.ceil(Math.max(0, ms) / 1000); return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`; };
+/** The next due date after `from` (YYYY-MM-DD) for a repeating task. Months clamp to their last day. */
+export function nextDue(from: string, repeat: Repeat): string {
+  const [y, m, d] = from.split("-").map(Number), date = new Date(y, m - 1, d, 12);
+  if (repeat === "daily") date.setDate(date.getDate() + 1);
+  else if (repeat === "weekly") date.setDate(date.getDate() + 7);
+  else if (repeat === "weekdays") do date.setDate(date.getDate() + 1); while (date.getDay() === 0 || date.getDay() === 6);
+  else { const target = date.getMonth() + 1; date.setDate(1); date.setMonth(target); date.setDate(Math.min(d, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate())); }
+  return localDate(date);
+}
+/** Completing a repeating task moves it to its next occurrence (never into the past) instead of closing it. */
+export function completeTask(task: Task, today = localDate()): Task {
+  if (!task.repeat) return { ...task, done: true };
+  let due = task.due || today;
+  do due = nextDue(due, task.repeat); while (due <= today && due < "9999");
+  let reminderAt = task.reminderAt;
+  if (reminderAt && task.due && !task.reminderDays?.length) reminderAt = due + reminderAt.slice(10);
+  return { ...task, done: false, due, reminderAt, notified: false, reminderLastAt: undefined };
+}
 export function insideRoundedRect(x: number, y: number, r: { x: number; y: number; width: number; height: number; radius: number }) {
   if (x < r.x || y < r.y || x > r.x + r.width || y > r.y + r.height) return false;
   const radius = Math.min(r.radius, r.width / 2, r.height / 2);
@@ -62,7 +82,7 @@ export function validateStore(input: unknown): Store {
   const result: Store = { version: 1, settings,
     timer: { phase: choice(t.phase, ["work", "break", "longBreak"]), running: bool(t.running), endAt: t.endAt === null ? null : number(t.endAt, 0, 1e14), remainingMs: number(t.remainingMs, 0, 180 * 60000), sessions: number(t.sessions, 0, 1e9), completed: number(t.completed, 0, 1e9), lastCompletedAt: t.lastCompletedAt === null ? null : number(t.lastCompletedAt, 0, 1e14) },
     notes: list(row.notes, 10000).map(n => ({ id: text(n.id, 100), title: text(n.title, 300), body: text(n.body, 200000), pinned: bool(n.pinned), checklist: bool(n.checklist), updatedAt: number(n.updatedAt, 0, 1e14), sticky: n.sticky == null ? null : (b => ({ x: number(b.x, -20000, 20000), y: number(b.y, -20000, 20000), width: number(b.width, 160, 2000), height: number(b.height, 120, 2000) }))(object(n.sticky)) })),
-    tasks: list(row.tasks, 10000).map(n => ({ id: text(n.id, 100), text: text(n.text, 2000), done: bool(n.done), priority: choice(n.priority, ["low", "medium", "high"]), due: text(n.due, 10), reminderAt: text(n.reminderAt, 30), ...(n.reminderDays === undefined ? {} : { reminderDays: reminderDays(n.reminderDays) }), ...(n.reminderLastAt === undefined ? {} : { reminderLastAt: number(n.reminderLastAt, 0, 1e14) }), notified: bool(n.notified), createdAt: number(n.createdAt, 0, 1e14) })),
+    tasks: list(row.tasks, 10000).map(n => ({ id: text(n.id, 100), text: text(n.text, 2000), done: bool(n.done), priority: choice(n.priority, ["low", "medium", "high"]), due: text(n.due, 10), reminderAt: text(n.reminderAt, 30), ...(n.reminderDays === undefined ? {} : { reminderDays: reminderDays(n.reminderDays) }), ...(n.reminderLastAt === undefined ? {} : { reminderLastAt: number(n.reminderLastAt, 0, 1e14) }), ...(n.repeat === undefined ? {} : { repeat: choice(n.repeat, repeats) }), notified: bool(n.notified), createdAt: number(n.createdAt, 0, 1e14) })),
     calculations: list(row.calculations, 200).map(n => ({ id: text(n.id, 100), expression: text(n.expression, 500), result: text(n.result, 100), at: number(n.at, 0, 1e14) })),
     shortcuts: list(row.shortcuts, 100).map(n => ({ id: text(n.id, 100), name: text(n.name, 100), target: text(n.target, 2000), kind: choice(n.kind, ["website", "app", "folder"]) })) };
   if (row.timerReceipts !== undefined) {

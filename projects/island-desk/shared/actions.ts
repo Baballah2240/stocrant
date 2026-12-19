@@ -1,4 +1,4 @@
-import { advanceTimer, defaults, timerAction, type Calculation, type Note, type Settings, type Store, type Task, type Timer } from "./model.js";
+import { advanceTimer, completeTask, defaults, localDate, repeats, timerAction, type Calculation, type Note, type Settings, type Store, type Task, type Timer } from "./model.js";
 
 /**
  * One set of rules for every change made outside the desktop window. The desktop companion server
@@ -32,10 +32,13 @@ export function reduce(data: PocketData, action: Action, now: number, newId: () 
       const task: Task = { id: existing?.id || (validId(input.id) ? input.id! : newId()), text: String(input.text ?? existing?.text ?? "").slice(0, 2000), done: Boolean(input.done ?? existing?.done ?? false), priority, due: String(input.due ?? existing?.due ?? "").slice(0, 10), reminderAt: String(input.reminderAt ?? existing?.reminderAt ?? "").slice(0, 30), notified: existing && input.reminderAt === undefined ? existing.notified : false, createdAt: existing?.createdAt || now };
       if (existing) {
         task.reminderDays = existing.reminderDays;
+        task.repeat = existing.repeat;
         if (task.reminderAt === existing.reminderAt) task.reminderLastAt = existing.reminderLastAt;
       }
+      if (input.repeat !== undefined) task.repeat = repeats.includes(input.repeat as never) ? input.repeat : undefined;
       if (!task.text.trim()) throw Error("A task needs some text.");
-      return { ...data, tasks: existing ? data.tasks.map(item => item.id === task.id ? task : item) : [task, ...data.tasks] };
+      const saved = task.done && !existing?.done && task.repeat ? completeTask(task, localDate(new Date(now))) : task;
+      return { ...data, tasks: existing ? data.tasks.map(item => item.id === saved.id ? saved : item) : [saved, ...data.tasks] };
     }
     case "task-delete": return { ...data, tasks: data.tasks.filter(task => task.id !== action.id) };
     case "calc-add": {
