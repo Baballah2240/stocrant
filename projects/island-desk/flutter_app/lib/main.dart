@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.12.0';
+const appVersion = '0.13.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,6 +76,8 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
   Weather? weather;
   Battery? battery;
   bool? lastFocusRunning;
+  final openStickies = <String, String>{}; // note id -> what was last sent
+  Timer? stickySave;
   final messenger = GlobalKey<ScaffoldMessengerState>();
   final labels = ['Translate', 'Notes', 'Tasks', 'Calculator', 'Focus', 'Tools', 'Shortcuts', 'Settings'];
   final icons = [
@@ -106,6 +108,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
       system.startMedia();
       mediaChanges = system.mediaChanges.stream.listen((_) => changed());
       unawaited(registerShortcuts());
+      syncStickies();
       refreshWeather();
       weatherTimer = Timer.periodic(const Duration(minutes: 5), (_) => refreshWeather());
       refreshBattery();
@@ -116,6 +119,59 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
 
   void changed() {
     if (mounted) setState(() {});
+    if (desktop) syncStickies();
+  }
+
+  /// Notes with a `sticky` position live on the desktop as their own windows.
+  void syncStickies() {
+    final notes = {for (final n in store.rows('notes')) '${n['id']}': n};
+    for (final id in openStickies.keys.toList()) {
+      if (notes[id]?['sticky'] is! Map) {
+        openStickies.remove(id);
+        unawaited(Desktop.stickyClose(id));
+      }
+    }
+    for (final note in notes.values) {
+      if (note['sticky'] is! Map) continue;
+      final signature = '${note['title']}\u0000${note['body']}';
+      if (openStickies[note['id']] == signature) continue;
+      openStickies['${note['id']}'] = signature;
+      unawaited(Desktop.stickyOpen(note));
+    }
+  }
+
+  void updateNote(String id, Map<String, dynamic> Function(Map<String, dynamic>) change, {bool soon = false}) {
+    final notes = store.rows('notes');
+    final i = notes.indexWhere((n) => n['id'] == id);
+    if (i < 0) return;
+    notes[i] = change(notes[i]);
+    store.data['notes'] = notes;
+    if (!soon) {
+      store.changed();
+      return;
+    }
+    // Typing in a sticky: save shortly after the last key, not on every key.
+    stickySave?.cancel();
+    stickySave = Timer(const Duration(milliseconds: 400), store.changed);
+  }
+
+  void onSticky(DesktopEvent event) {
+    final id = '${event.data['note']}';
+    switch (event.type) {
+      case 'sticky-text':
+        final text = '${event.data['text'] ?? ''}';
+        final title = openStickies[id]?.split('\u0000').first ?? '';
+        openStickies[id] = '$title\u0000$text'; // already on screen; don't send it back
+        updateNote(id, (n) => {...n, 'body': text.length > 200000 ? text.substring(0, 200000) : text, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, soon: true);
+      case 'sticky-bounds':
+        int n(String k, int min, int max) => ((event.data[k] as num?) ?? min).round().clamp(min, max);
+        updateNote(id, (note) => {
+          ...note,
+          'sticky': {'x': n('x', -20000, 20000), 'y': n('y', -20000, 20000), 'width': n('width', 160, 2000), 'height': n('height', 120, 2000)},
+        });
+      case 'sticky-close':
+        updateNote(id, (note) => {...note, 'sticky': null});
+    }
   }
 
   void say(String text) => messenger.currentState
@@ -238,12 +294,14 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
   }
 
   Future<void> quit() async {
+    stickySave?.cancel();
     widget.system?.dispose();
     await store.close();
     await Desktop.quit();
   }
 
   void onDesktopEvent(DesktopEvent event) {
+    if (event.type.startsWith('sticky-')) return onSticky(event);
     switch (event.type) {
       case 'hotkey':
         switch (event.id) {

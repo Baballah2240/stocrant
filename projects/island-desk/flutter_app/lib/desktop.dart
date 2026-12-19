@@ -11,7 +11,8 @@ enum IslandMode { compact, preview, expanded, capture }
 class DesktopEvent {
   final String type;
   final int id;
-  const DesktopEvent(this.type, this.id);
+  final Map<String, Object?> data;
+  const DesktopEvent(this.type, this.id, [this.data = const {}]);
 }
 
 /// Tray menu commands, matching windows/runner/flutter_window.cpp.
@@ -33,7 +34,7 @@ class Desktop {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'event' && call.arguments is Map) {
         final args = call.arguments as Map;
-        events.add(DesktopEvent('${args['type']}', (args['id'] as num?)?.toInt() ?? 0));
+        events.add(DesktopEvent('${args['type']}', (args['id'] as num?)?.toInt() ?? 0, args.map((k, v) => MapEntry('$k', v))));
       }
       return null;
     });
@@ -63,6 +64,25 @@ class Desktop {
 
   static Future<void> startup(bool enabled) async {
     if (available) await _channel.invokeMethod<void>('startup', {'enabled': enabled});
+  }
+
+  /// Show a note as a sticky window on the desktop, or refresh one that is already open.
+  static Future<void> stickyOpen(Map<String, dynamic> note) async {
+    if (!available) return;
+    final b = note['sticky'] as Map;
+    await _channel.invokeMethod<void>('stickyOpen', {
+      'id': '${note['id']}',
+      'title': '${note['title'] ?? ''}',
+      'body': '${note['body'] ?? ''}',
+      'x': (b['x'] as num).round(),
+      'y': (b['y'] as num).round(),
+      'width': (b['width'] as num).round(),
+      'height': (b['height'] as num).round(),
+    });
+  }
+
+  static Future<void> stickyClose(String id) async {
+    if (available) await _channel.invokeMethod<void>('stickyClose', {'id': id});
   }
 
   static Future<void> quit() async {

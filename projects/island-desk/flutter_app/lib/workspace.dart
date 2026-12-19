@@ -135,7 +135,30 @@ class NotesPage extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         onTap: () => edit(context, note),
-                        trailing: IconButton(
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                        if (Platform.isWindows)
+                          IconButton(
+                            tooltip: note['sticky'] is Map ? 'Bring back into the island' : 'Put on desktop',
+                            isSelected: note['sticky'] is Map,
+                            icon: const Icon(Icons.sticky_note_2_outlined),
+                            selectedIcon: const Icon(Icons.sticky_note_2),
+                            onPressed: () {
+                              final count = rows.where((n) => n['sticky'] is Map).length;
+                              store.setRows('notes', [
+                                for (final n in store.rows('notes'))
+                                  n['id'] != note['id']
+                                      ? n
+                                      : {
+                                          ...n,
+                                          // New stickies cascade so they don't stack exactly on top of each other.
+                                          'sticky': n['sticky'] is Map ? null : {'x': 160 + 32 * (count % 8), 'y': 140 + 32 * (count % 8), 'width': 260, 'height': 240},
+                                        },
+                              ]);
+                            },
+                          ),
+                        IconButton(
                           tooltip: 'Delete note',
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () {
@@ -157,6 +180,8 @@ class NotesPage extends StatelessWidget {
                               ),
                             );
                           },
+                        ),
+                          ],
                         ),
                       ),
                     );

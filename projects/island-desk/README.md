@@ -6,7 +6,7 @@ A floating, Dynamic-Island-style workspace for Windows. Built with Electron, Rea
 
 `flutter_app/` now contains a shared Flutter 3.50 workspace for Windows and Android. It opens on Arabic ↔ English translation and includes local Notes, Tasks, Calculator/history, Focus, text tools and shortcuts. Windows uses a wide navigation rail and a foldable, topmost window; narrow Android screens use a drawer with a persistent Translate action.
 
-Run `npm run flutter:check`, `npm run flutter:windows`, or `npm run flutter:android`. After an Android build run `npm run mobile:save` to save the APK, checksum and manifest under the ignored `mobile/releases/`. Complete setup, output paths, data import and remaining native integrations are documented in [flutter_app/MIGRATION.md](flutter_app/MIGRATION.md).
+Run `npm run flutter:check`, `npm run flutter:windows`, or `npm run flutter:android`. `npm run flutter:installer` builds the Windows installer, `release/Island-Desk-Setup-<version>.exe`. After an Android build run `npm run mobile:save` to save the APK, checksum and manifest under the ignored `mobile/releases/`. Complete setup, output paths, data import and remaining native integrations are documented in [flutter_app/MIGRATION.md](flutter_app/MIGRATION.md).
 
 **Flutter is now the main app** (decided 2026-12-19). New features land there first. The Electron and Capacitor apps below keep working, with fixes only, until Flutter reaches parity; the phase plan is in [flutter_app/MIGRATION.md](flutter_app/MIGRATION.md). Flutter still keeps its own data file during the switch-over.
 

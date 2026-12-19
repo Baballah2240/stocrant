@@ -6,7 +6,9 @@
 #include <flutter/method_channel.h>
 #include <flutter/encodable_value.h>
 
+#include <map>
 #include <memory>
+#include <string>
 
 #include "win32_window.h"
 
@@ -39,6 +41,14 @@ class FlutterWindow : public Win32Window {
   bool quitting_ = false;
   bool focus_running_ = false;
   void Send(const std::string& type, int64_t id = 0);
+  void SendMap(flutter::EncodableMap event);
+
+  // Sticky notes: plain native windows, one per note placed on the desktop.
+  std::map<std::string, HWND> stickies_;
+  void OpenSticky(const std::string& id, const std::wstring& title, const std::wstring& body,
+                  int x, int y, int width, int height);
+  void CloseSticky(const std::string& id);
+  static LRESULT CALLBACK StickyProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
   void AddTray();
   void ShowTrayMenu();
   void Place(const std::string& mode, int offset_y);

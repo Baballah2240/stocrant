@@ -23,7 +23,8 @@
     "flutter:windows": "node scripts/flutter.mjs windows",
     "flutter:android": "node scripts/flutter.mjs android",
     "flutter:run": "node scripts/flutter.mjs run",
-    "mobile:save": "node scripts/save-mobile.mjs"
+    "mobile:save": "node scripts/save-mobile.mjs",
+    "flutter:installer": "node scripts/flutter-installer.mjs"
   },
   "dependencies": {
     "@capacitor/android": "7.6.9",

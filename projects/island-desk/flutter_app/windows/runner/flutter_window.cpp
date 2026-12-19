@@ -5,6 +5,7 @@
 #include <string>
 #include <dwmapi.h>
 #include <shellapi.h>
+#include <windowsx.h>
 #include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -39,6 +40,47 @@ std::wstring Wide(const std::string& text) {
   out.resize(size - 1);
   return out;
 }
+std::string Narrow(const std::wstring& text) {
+  if (text.empty()) return "";
+  const int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+  std::string out(size, '\0');
+  WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, out.data(), size, nullptr, nullptr);
+  out.resize(size - 1);
+  return out;
+}
+// Edit controls want CRLF line breaks; the workspace stores LF.
+std::wstring ToCrlf(const std::wstring& text) {
+  std::wstring out;
+  for (wchar_t c : text) { if (c == L'\n') out += L"\r\n"; else if (c != L'\r') out += c; }
+  return out;
+}
+std::wstring FromCrlf(const std::wstring& text) {
+  std::wstring out;
+  for (wchar_t c : text) if (c != L'\r') out += c;
+  return out;
+}
+constexpr int kStickyBar = 30, kStickyEdit = 100;
+constexpr COLORREF kStickyPaper = RGB(250, 244, 214), kStickyBarColor = RGB(236, 222, 160), kStickyInk = RGB(40, 36, 30);
+struct Sticky {
+  FlutterWindow* owner;
+  std::string id;
+  std::wstring title;
+  HWND edit = nullptr;
+  bool updating = false;
+};
+HFONT StickyFont(bool bold) {
+  static HFONT regular = nullptr, heavy = nullptr;
+  HFONT& font = bold ? heavy : regular;
+  if (!font) {
+    const int height = -MulDiv(bold ? 10 : 11, GetDpiForSystem(), 72);
+    font = CreateFont(height, 0, 0, 0, bold ? FW_SEMIBOLD : FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                      CLEARTYPE_QUALITY, 0, L"Segoe UI");
+  }
+  return font;
+}
+int Dip(int physical) { return MulDiv(physical, 96, GetDpiForSystem()); }
+int Px(int dip) { return MulDiv(dip, GetDpiForSystem(), 96); }
+
 void Copy(wchar_t* target, size_t capacity, const std::wstring& text) {
   wcsncpy_s(target, capacity, text.c_str(), _TRUNCATE);
 }
@@ -54,6 +96,190 @@ void FlutterWindow::Send(const std::string& type, int64_t id) {
   flutter::EncodableMap event{{flutter::EncodableValue("type"), flutter::EncodableValue(type)},
                               {flutter::EncodableValue("id"), flutter::EncodableValue(id)}};
   platform_channel_->InvokeMethod("event", std::make_unique<flutter::EncodableValue>(event));
+}
+
+void FlutterWindow::SendMap(flutter::EncodableMap event) {
+  if (!platform_channel_) return;
+  platform_channel_->InvokeMethod("event", std::make_unique<flutter::EncodableValue>(std::move(event)));
+}
+
+void FlutterWindow::OpenSticky(const std::string& id, const std::wstring& title, const std::wstring& body,
+                               int x, int y, int width, int height) {
+  const std::wstring text = ToCrlf(body);
+  if (auto found = stickies_.find(id); found != stickies_.end()) {
+    // Already on the desktop: refresh the text only if it changed elsewhere (avoids moving the caret).
+    auto* sticky = reinterpret_cast<Sticky*>(GetWindowLongPtr(found->second, GWLP_USERDATA));
+    sticky->title = title.empty() ? L"Note" : title;
+    const int length = GetWindowTextLength(sticky->edit);
+    std::wstring current(length + 1, L'\0');
+    GetWindowText(sticky->edit, current.data(), length + 1);
+    current.resize(length);
+    if (current != text) {
+      sticky->updating = true;
+      SetWindowText(sticky->edit, text.c_str());
+      sticky->updating = false;
+    }
+    InvalidateRect(found->second, nullptr, TRUE);
+    return;
+  }
+  static bool registered = false;
+  if (!registered) {
+    WNDCLASS wc{};
+    wc.lpfnWndProc = StickyProc;
+    wc.hInstance = GetModuleHandle(nullptr);
+    wc.lpszClassName = L"IslandDeskSticky";
+    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(IDI_APP_ICON));
+    RegisterClass(&wc);
+    registered = true;
+  }
+  RECT rect{Px(x), Px(y), Px(x + width), Px(y + height)};
+  // If its monitor was unplugged, bring the note onto a screen that is still there.
+  if (!MonitorFromRect(&rect, MONITOR_DEFAULTTONULL)) {
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfo(MonitorFromWindow(GetHandle(), MONITOR_DEFAULTTOPRIMARY), &info);
+    const int w = rect.right - rect.left, h = rect.bottom - rect.top;
+    rect.left = info.rcWork.left + Px(80); rect.top = info.rcWork.top + Px(120);
+    rect.right = rect.left + w; rect.bottom = rect.top + h;
+  }
+  auto* sticky = new Sticky{this, id, title.empty() ? L"Note" : title};
+  HWND hwnd = CreateWindowEx(WS_EX_TOOLWINDOW, L"IslandDeskSticky", sticky->title.c_str(),
+                             WS_POPUP | WS_THICKFRAME | WS_CLIPCHILDREN, rect.left, rect.top,
+                             rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr,
+                             GetModuleHandle(nullptr), sticky);
+  if (!hwnd) { delete sticky; return; }
+  const DWORD round = 2;
+  DwmSetWindowAttribute(hwnd, 33, &round, sizeof(round));
+  sticky->updating = true;
+  SetWindowText(sticky->edit, text.c_str());
+  sticky->updating = false;
+  stickies_[id] = hwnd;
+  ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+  // Report the final position in case it was moved onto a visible screen.
+  SendMessage(hwnd, WM_EXITSIZEMOVE, 0, 0);
+}
+
+void FlutterWindow::CloseSticky(const std::string& id) {
+  if (auto found = stickies_.find(id); found != stickies_.end()) {
+    HWND hwnd = found->second;
+    stickies_.erase(found);
+    DestroyWindow(hwnd);
+  }
+}
+
+LRESULT CALLBACK FlutterWindow::StickyProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+  if (message == WM_NCCREATE) {
+    auto* created = reinterpret_cast<Sticky*>(reinterpret_cast<CREATESTRUCT*>(lparam)->lpCreateParams);
+    SetWindowLongPtr(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(created));
+  }
+  auto* sticky = reinterpret_cast<Sticky*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
+  if (!sticky) return DefWindowProc(hwnd, message, wparam, lparam);
+  RECT client;
+  GetClientRect(hwnd, &client);
+  const int bar = Px(kStickyBar);
+  const RECT close{client.right - bar, 0, client.right, bar};
+  switch (message) {
+    case WM_CREATE:
+      sticky->edit = CreateWindowEx(0, L"EDIT", L"",
+                                    WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN,
+                                    0, 0, 0, 0, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kStickyEdit)),
+                                    GetModuleHandle(nullptr), nullptr);
+      SendMessage(sticky->edit, WM_SETFONT, reinterpret_cast<WPARAM>(StickyFont(false)), TRUE);
+      SendMessage(sticky->edit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(Px(10), Px(6)));
+      return 0;
+    case WM_SIZE:
+      MoveWindow(sticky->edit, Px(4), bar + Px(2), LOWORD(lparam) - Px(8), HIWORD(lparam) - bar - Px(6), TRUE);
+      InvalidateRect(hwnd, nullptr, TRUE);
+      return 0;
+    case WM_GETMINMAXINFO: {
+      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+      limits->ptMinTrackSize = {Px(160), Px(120)};
+      limits->ptMaxTrackSize = {Px(2000), Px(2000)};
+      return 0;
+    }
+    case WM_NCCALCSIZE:
+      if (wparam) return 0;  // whole window is client area; the thick frame still resizes
+      break;
+    case WM_NCHITTEST: {
+      POINT point{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      ScreenToClient(hwnd, &point);
+      const int edge = Px(6);
+      const bool left = point.x < edge, right = point.x >= client.right - edge;
+      const bool top = point.y < edge, bottom = point.y >= client.bottom - edge;
+      if (top && left) return HTTOPLEFT;
+      if (top && right) return HTTOPRIGHT;
+      if (bottom && left) return HTBOTTOMLEFT;
+      if (bottom && right) return HTBOTTOMRIGHT;
+      if (left) return HTLEFT;
+      if (right) return HTRIGHT;
+      if (top) return HTTOP;
+      if (bottom) return HTBOTTOM;
+      if (point.y < bar) return PtInRect(&close, point) ? HTCLIENT : HTCAPTION;
+      return HTCLIENT;
+    }
+    case WM_LBUTTONUP: {
+      POINT point{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      if (PtInRect(&close, point)) {
+        sticky->owner->SendMap({{flutter::EncodableValue("type"), flutter::EncodableValue("sticky-close")},
+                                {flutter::EncodableValue("note"), flutter::EncodableValue(sticky->id)}});
+      }
+      return 0;
+    }
+    case WM_ERASEBKGND:
+      return 1;
+    case WM_PAINT: {
+      PAINTSTRUCT paint;
+      HDC dc = BeginPaint(hwnd, &paint);
+      HBRUSH paper = CreateSolidBrush(kStickyPaper), header = CreateSolidBrush(kStickyBarColor);
+      FillRect(dc, &client, paper);
+      RECT strip{0, 0, client.right, bar};
+      FillRect(dc, &strip, header);
+      SetBkMode(dc, TRANSPARENT);
+      SetTextColor(dc, kStickyInk);
+      SelectObject(dc, StickyFont(true));
+      RECT title{Px(12), 0, client.right - bar, bar};
+      DrawText(dc, sticky->title.c_str(), -1, &title, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+      RECT cross = close;
+      DrawText(dc, L"\u00d7", -1, &cross, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+      DeleteObject(paper);
+      DeleteObject(header);
+      EndPaint(hwnd, &paint);
+      return 0;
+    }
+    case WM_CTLCOLOREDIT: {
+      static HBRUSH paper = CreateSolidBrush(kStickyPaper);
+      SetBkColor(reinterpret_cast<HDC>(wparam), kStickyPaper);
+      SetTextColor(reinterpret_cast<HDC>(wparam), kStickyInk);
+      return reinterpret_cast<LRESULT>(paper);
+    }
+    case WM_COMMAND:
+      if (LOWORD(wparam) == kStickyEdit && HIWORD(wparam) == EN_CHANGE && !sticky->updating) {
+        const int length = GetWindowTextLength(sticky->edit);
+        std::wstring text(length + 1, L'\0');
+        GetWindowText(sticky->edit, text.data(), length + 1);
+        text.resize(length);
+        sticky->owner->SendMap({{flutter::EncodableValue("type"), flutter::EncodableValue("sticky-text")},
+                                {flutter::EncodableValue("note"), flutter::EncodableValue(sticky->id)},
+                                {flutter::EncodableValue("text"), flutter::EncodableValue(Narrow(FromCrlf(text)))}});
+      }
+      return 0;
+    case WM_EXITSIZEMOVE: {
+      RECT window;
+      GetWindowRect(hwnd, &window);
+      sticky->owner->SendMap({{flutter::EncodableValue("type"), flutter::EncodableValue("sticky-bounds")},
+                              {flutter::EncodableValue("note"), flutter::EncodableValue(sticky->id)},
+                              {flutter::EncodableValue("x"), flutter::EncodableValue(Dip(window.left))},
+                              {flutter::EncodableValue("y"), flutter::EncodableValue(Dip(window.top))},
+                              {flutter::EncodableValue("width"), flutter::EncodableValue(Dip(window.right - window.left))},
+                              {flutter::EncodableValue("height"), flutter::EncodableValue(Dip(window.bottom - window.top))}});
+      return 0;
+    }
+    case WM_NCDESTROY:
+      SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
+      delete sticky;
+      return DefWindowProc(hwnd, message, wparam, lparam);
+  }
+  return DefWindowProc(hwnd, message, wparam, lparam);
 }
 
 void FlutterWindow::AddTray() {
@@ -186,6 +412,16 @@ bool FlutterWindow::OnCreate() {
       RegCloseKey(key);
       if (status == ERROR_SUCCESS) result->Success();
       else result->Error("startup", "Windows did not allow changing startup apps.");
+    } else if (method == "stickyOpen") {
+      const std::string id = Arg<std::string>(args, "id").value_or("");
+      if (id.empty()) { result->Error("sticky", "Missing note."); return; }
+      OpenSticky(id, Wide(Arg<std::string>(args, "title").value_or("")), Wide(Arg<std::string>(args, "body").value_or("")),
+                 static_cast<int>(IntArg(args, "x", 200)), static_cast<int>(IntArg(args, "y", 160)),
+                 static_cast<int>(IntArg(args, "width", 260)), static_cast<int>(IntArg(args, "height", 240)));
+      result->Success();
+    } else if (method == "stickyClose") {
+      CloseSticky(Arg<std::string>(args, "id").value_or(""));
+      result->Success();
     } else if (method == "quit") {
       quitting_ = true;
       result->Success();
@@ -204,6 +440,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  while (!stickies_.empty()) CloseSticky(stickies_.begin()->first);
   for (int id = 1; id <= kHotkeyCount; id++) UnregisterHotKey(GetHandle(), id);
   if (tray_added_) Shell_NotifyIcon(NIM_DELETE, &tray_);
   tray_added_ = false;

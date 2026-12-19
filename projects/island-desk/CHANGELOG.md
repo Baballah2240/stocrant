@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Flutter 0.13.0: sticky notes on the desktop. Use the note icon in Notes to put a note on the desktop; drag its bar to move it, drag an edge to resize, type in it directly, and press × to send it back. Position, size and text are saved, and a note on an unplugged monitor reopens on a visible screen.
+- Windows installer for the Flutter app: `npm run flutter:installer` makes `release/Island-Desk-Setup-<version>.exe`. Per-user, no admin, Start menu and desktop shortcuts, clean uninstall that keeps your notes and tasks.
+
 - Flutter 0.12.0 on Windows is the island: a pill at the top of the screen with time, weather, battery, focus countdown or now playing; a hover preview with today's tasks, music controls, hardware monitor, brightness, volume and Night Light; the full workspace on click; Esc or clicking away folds it.
 - Flutter adds the tray icon and menu, global shortcuts (Ctrl+Shift+Space, Ctrl+Alt+Space/N/T quick capture), Windows notifications for reminders and focus sessions, launch at startup, a Settings section, and reminder editing with weekday repeats.
 - Flutter and the Electron app now share one workspace file, `%APPDATA%\Island Desk\island-desk.json`. A lock lets only one of them open it at a time; notes and tasks from the earlier Flutter preview are brought over on first run.
