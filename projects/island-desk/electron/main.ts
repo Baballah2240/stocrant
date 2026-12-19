@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { translateText } from "../shared/translation.js";
 import { app, BrowserWindow, desktopCapturer, Menu, Tray, nativeImage, ipcMain, screen, globalShortcut, dialog, Notification, shell, powerMonitor, clipboard, type IpcMainInvokeEvent } from "electron";
-import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, copyFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, copyFileSync, statSync, unlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { advanceTimer, defaults, duration, insideRoundedRect, timerAction, validateStore, type Store, type Settings, type Mode, type Shortcut, type Snapshot } from "../shared/model.js";
@@ -40,6 +40,21 @@ function readData() {
     const preserved = dataFile + ".unreadable-" + Date.now(); copyFileSync(dataFile, preserved);
     dialog.showErrorBox("Island Desk recovered safely", `Your previous data could not be read. It was preserved at:\n${preserved}\n\nA fresh workspace will open. You can restore an exported backup in Settings.`);
   }
+}
+/** One app at a time writes the workspace. The Flutter app checks the same lock file. */
+let lockFile = "";
+function claimLock() {
+  lockFile = join(app.getPath("userData"), "island-desk.lock");
+  try {
+    const held = JSON.parse(readFileSync(lockFile, "utf8"));
+    if (held.app !== "electron" && Number.isInteger(held.pid) && held.pid !== process.pid) { process.kill(held.pid, 0); return false; }
+  } catch { /* no lock, unreadable lock, or its process has ended */ }
+  mkdirSync(dirname(lockFile), { recursive: true });
+  writeFileSync(lockFile, JSON.stringify({ app: "electron", pid: process.pid }));
+  return true;
+}
+function releaseLock() {
+  try { if (lockFile && JSON.parse(readFileSync(lockFile, "utf8")).pid === process.pid) unlinkSync(lockFile); } catch { /* already gone */ }
 }
 function flush() {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = undefined; }
@@ -418,6 +433,7 @@ function createWindow() {
 if (!app.requestSingleInstanceLock() && !testing) app.quit();
 else {
   app.whenReady().then(() => {
+    if (!testing && !claimLock()) { dialog.showErrorBox("Island Desk is already open", "The new Island Desk app is using your workspace. Quit it from its tray icon, then open this one again."); app.exit(0); return; }
     readData(); createWindow(); installIpc(); syncWindowsNotifications(); syncStickies(); setTimeout(prepareOverlays, 1500); let lastTrack = "";
     void refreshWeather(); setInterval(() => void refreshWeather(), 5 * 60000);
     startMedia(state => {
@@ -441,5 +457,5 @@ else {
     if (testing && process.argv.includes("--smoke")) void import("./smoke.js").then(module => module.runSmoke(window, () => ({ store, mode, rect, ignoring, dataFile }), setMode, quickCapture, () => { quitting = true; app.quit(); }));
   }).catch(error => { dialog.showErrorBox("Island Desk could not start", String(error)); app.quit(); });
 }
-app.on("before-quit", () => { quitting = true; syncWindowsNotifications(); stopStats(); stopCompanion(); stopMedia(); resetOverlays(); clearInterval(hitTimer); clearInterval(trayTimer); try { if (dataFile) flush(); } catch { /* Keep the last successfully saved file. */ } globalShortcut.unregisterAll(); });
+app.on("before-quit", () => { quitting = true; syncWindowsNotifications(); stopStats(); stopCompanion(); stopMedia(); resetOverlays(); clearInterval(hitTimer); clearInterval(trayTimer); try { if (dataFile) flush(); } catch { /* Keep the last successfully saved file. */ } globalShortcut.unregisterAll(); releaseLock(); });
 app.on("window-all-closed", () => { if (quitting) app.quit(); });

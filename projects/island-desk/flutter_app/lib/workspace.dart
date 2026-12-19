@@ -285,6 +285,8 @@ class _TasksPageState extends State<TasksPage> {
   Future<void> edit(Map<String, dynamic> task) async {
     final text = TextEditingController(text: '${task['text']}');
     var p = '${task['priority'] ?? 'medium'}', d = '${task['due'] ?? ''}', r = '${task['repeat'] ?? ''}';
+    var remind = '${task['reminderAt'] ?? ''}';
+    var days = <int>[...((task['reminderDays'] as List?) ?? const []).whereType<int>()];
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -311,6 +313,34 @@ class _TasksPageState extends State<TasksPage> {
                   if (d.isNotEmpty)
                     TextButton(onPressed: () => setDialog(() => d = ''), child: const Text('Clear date')),
                 ]),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  TextButton.icon(
+                    icon: const Icon(Icons.notifications_outlined),
+                    label: Text(remind.isEmpty ? 'Remind me' : 'Reminder ${remind.replaceFirst('T', ' at ')}'),
+                    onPressed: () async {
+                      final start = DateTime.tryParse(remind) ?? DateTime.now().add(const Duration(hours: 1));
+                      final date = await showDatePicker(context: context, initialDate: start, firstDate: DateTime(2000), lastDate: DateTime(2100));
+                      if (date == null || !context.mounted) return;
+                      final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(start));
+                      if (time == null) return;
+                      setDialog(() => remind = '${localDate(date)}T${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}');
+                    },
+                  ),
+                  if (remind.isNotEmpty)
+                    TextButton(onPressed: () => setDialog(() { remind = ''; days = []; }), child: const Text('No reminder')),
+                ]),
+                if (remind.isNotEmpty)
+                  Wrap(spacing: 4, children: [
+                    for (final (i, name) in const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexed)
+                      FilterChip(
+                        label: Text(name),
+                        selected: days.contains(i),
+                        onSelected: (on) => setDialog(() => on ? (days = [...days, i]..sort()) : days.remove(i)),
+                      ),
+                  ]),
+                if (remind.isNotEmpty)
+                  const Text('Pick days to repeat the reminder weekly, or none for once.', style: TextStyle(color: clayMuted, fontSize: 12)),
               ],
             ),
           ),
@@ -323,6 +353,14 @@ class _TasksPageState extends State<TasksPage> {
     );
     if (saved == true && text.text.trim().isNotEmpty) {
       final next = {...task, 'text': text.text.trim(), 'priority': p, 'due': d};
+      final oldDays = ((task['reminderDays'] as List?) ?? const []).join(',');
+      if (remind != '${task['reminderAt'] ?? ''}' || days.join(',') != oldDays) {
+        // A changed reminder starts fresh, like on desktop.
+        next['reminderAt'] = remind;
+        next['reminderDays'] = days;
+        next['notified'] = false;
+        next.remove('reminderLastAt');
+      }
       if (r.isEmpty) {
         next.remove('repeat');
       } else {
@@ -541,98 +579,51 @@ class _CalculatorPageState extends State<CalculatorPage> {
   );
 }
 
-class FocusPage extends StatefulWidget {
+class FocusPage extends StatelessWidget {
   final WorkspaceStore store;
   const FocusPage({super.key, required this.store});
-  @override
-  State<FocusPage> createState() => _FocusPageState();
-}
 
-class _FocusPageState extends State<FocusPage> {
-  Timer? ticker;
-  Map<String, dynamic> get timer =>
-      widget.store.data['timer'] as Map<String, dynamic>;
-  int get remaining => timer['running'] == true && timer['endAt'] is num
-      ? ((timer['endAt'] as num).toInt() -
-                DateTime.now().millisecondsSinceEpoch)
-            .clamp(0, 86400000)
-      : (timer['remainingMs'] as num? ?? 1500000).toInt();
-  @override
-  void initState() {
-    super.initState();
-    ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      if (timer['running'] == true && remaining == 0) {
-        timer['running'] = false;
-        timer['remainingMs'] = timer['phase'] == 'work' ? 300000 : 1500000;
-        timer['phase'] = timer['phase'] == 'work' ? 'break' : 'work';
-        timer['endAt'] = null;
-        widget.store.changed();
-        notice(context, 'Session complete. Ready when you are.');
-      }
-      setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    ticker?.cancel();
-    super.dispose();
+  /// The app's one-second ticker finishes phases and sends notifications; this page only shows and controls.
+  void act(String action) {
+    timerAction(store.data['timer'] as Map<String, dynamic>, store.settings, action, DateTime.now().millisecondsSinceEpoch);
+    store.changed();
   }
 
   @override
   Widget build(BuildContext context) {
-    final secs = (remaining / 1000).ceil();
+    final timer = store.data['timer'] as Map<String, dynamic>;
+    final running = timer['running'] == true, phase = '${timer['phase']}';
+    final left = timerRemaining(timer, DateTime.now().millisecondsSinceEpoch);
+    final total = phaseMs(phase, store.settings);
     return SingleChildScrollView(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          heading(
-            'Make a little room to focus.',
-            'A quiet timer that keeps time across restarts.',
-          ),
-          const SizedBox(height: 30),
-          Text(
-            timer['phase'] == 'work' ? 'FOCUS' : 'TAKE A BREATHER',
-            style: const TextStyle(letterSpacing: 2),
-          ),
+          heading('Make a little room to focus.', 'A quiet timer that keeps time across restarts.'),
+          const SizedBox(height: 20),
+          Text(phase == 'work' ? 'FOCUS' : phase == 'longBreak' ? 'LONG BREAK' : 'TAKE A BREATHER', style: const TextStyle(letterSpacing: 2)),
+          const SizedBox(height: 18),
+          Text(clockText(left), style: const TextStyle(fontSize: 76, fontWeight: FontWeight.w300, fontFeatures: [FontFeature.tabularFigures()])),
+          SizedBox(width: 320, child: LinearProgressIndicator(value: total == 0 ? 0 : 1 - left / total)),
+          const SizedBox(height: 12),
+          Text('${timer['completed'] ?? 0} sessions completed', style: const TextStyle(color: clayMuted)),
           const SizedBox(height: 24),
-          Text(
-            '${(secs ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}',
-            style: const TextStyle(fontSize: 76, fontWeight: FontWeight.w300),
-          ),
-          const SizedBox(height: 32),
           Wrap(
-            spacing: 16,
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.center,
             children: [
               FilledButton.icon(
-                onPressed: () {
-                  final ms = remaining;
-                  timer['running'] = timer['running'] != true;
-                  timer['remainingMs'] = ms;
-                  timer['endAt'] = timer['running'] == true
-                      ? DateTime.now().millisecondsSinceEpoch + ms
-                      : null;
-                  widget.store.changed();
-                },
-                icon: Icon(
-                  timer['running'] == true ? Icons.pause : Icons.play_arrow,
-                ),
-                label: Text(timer['running'] == true ? 'Pause' : 'Start focus'),
+                onPressed: () => act('toggle'),
+                icon: Icon(running ? Icons.pause : Icons.play_arrow),
+                label: Text(running ? 'Pause' : phase == 'work' ? 'Start focus' : 'Start break'),
               ),
-              OutlinedButton(
-                onPressed: () {
-                  timer['running'] = false;
-                  timer['endAt'] = null;
-                  timer['remainingMs'] = timer['phase'] == 'work'
-                      ? 1500000
-                      : 300000;
-                  widget.store.changed();
-                },
-                child: const Text('Reset'),
-              ),
+              OutlinedButton(onPressed: () => act('reset'), child: const Text('Reset')),
+              OutlinedButton(onPressed: () => act('skip'), child: Text(phase == 'work' ? 'Skip to break' : 'Skip to focus')),
             ],
           ),
+          const SizedBox(height: 16),
+          Text('${store.settings['workMinutes']} min focus · ${store.settings['breakMinutes']} min break · change in Settings',
+              style: const TextStyle(color: clayMuted, fontSize: 12)),
         ],
       ),
     );

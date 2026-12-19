@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Flutter 0.12.0 on Windows is the island: a pill at the top of the screen with time, weather, battery, focus countdown or now playing; a hover preview with today's tasks, music controls, hardware monitor, brightness, volume and Night Light; the full workspace on click; Esc or clicking away folds it.
+- Flutter adds the tray icon and menu, global shortcuts (Ctrl+Shift+Space, Ctrl+Alt+Space/N/T quick capture), Windows notifications for reminders and focus sessions, launch at startup, a Settings section, and reminder editing with weekday repeats.
+- Flutter and the Electron app now share one workspace file, `%APPDATA%\Island Desk\island-desk.json`. A lock lets only one of them open it at a time; notes and tasks from the earlier Flutter preview are brought over on first run.
+- The Focus timer in Flutter follows the desktop rules: your session lengths, long breaks and a session count.
+
 - **Flutter is now the main app.** Migration phases are listed in `flutter_app/MIGRATION.md`; Electron and Capacitor get fixes only until each phase reaches parity.
 - Flutter 0.11.0: tasks gain priority, due dates, Today/All/Completed views, editing, repeating (daily, weekdays, weekly, monthly, same rules as desktop) and Undo on delete.
 

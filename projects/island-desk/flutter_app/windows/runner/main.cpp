@@ -7,6 +7,15 @@
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // One island at a time: a second launch opens the running one instead.
+  HANDLE single = ::CreateMutex(nullptr, TRUE, L"Local\\IslandDeskFlutterSingleInstance");
+  if (single && ::GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (HWND running = ::FindWindow(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Island Desk")) {
+      ::PostMessage(running, WM_APP + 2, 0, 0);
+    }
+    return EXIT_SUCCESS;
+  }
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {

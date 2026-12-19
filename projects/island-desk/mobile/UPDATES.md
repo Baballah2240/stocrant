@@ -1,5 +1,9 @@
 # Mobile updates
 
+## Flutter 0.12.0 (shared code)
+
+- Android work is paused; Windows got the island features. The Android preview still builds and gains shared changes: reminder editing on tasks, the desktop focus-timer rules and a Settings section (notifications, sound, session lengths).
+
 ## Flutter becomes the main app (0.11.0)
 
 - The Flutter app is now the main Island Desk app; the Android launcher keeps working with fixes only until Flutter replaces it.

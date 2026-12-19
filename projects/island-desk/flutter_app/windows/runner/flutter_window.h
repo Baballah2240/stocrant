@@ -31,6 +31,17 @@ class FlutterWindow : public Win32Window {
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> platform_channel_;
+
+  // Island desktop integration: tray icon, global shortcuts, notifications.
+  NOTIFYICONDATA tray_{};
+  bool tray_added_ = false;
+  bool topmost_ = true;
+  bool quitting_ = false;
+  bool focus_running_ = false;
+  void Send(const std::string& type, int64_t id = 0);
+  void AddTray();
+  void ShowTrayMenu();
+  void Place(const std::string& mode, int offset_y);
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

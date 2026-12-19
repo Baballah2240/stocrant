@@ -95,3 +95,115 @@ List<Map<String, dynamic>> visibleTasks(
   });
   return shown;
 }
+
+/// When a reminder is due now (desktop: shared/reminders.ts). Returns the occurrence time in
+/// milliseconds, or null. One-off reminders fire once; weekday reminders once per matching day.
+int? reminderOccurrence(Map<String, dynamic> task, int now) {
+  final at = '${task['reminderAt'] ?? ''}';
+  if (task['done'] == true || at.isEmpty) return null;
+  final start = DateTime.tryParse(at);
+  if (start == null || start.millisecondsSinceEpoch > now) return null;
+  final days = (task['reminderDays'] is List ? task['reminderDays'] as List : const [])
+      .whereType<int>()
+      .toList();
+  if (days.isEmpty) return task['notified'] == true ? null : start.millisecondsSinceEpoch;
+  final last = (task['reminderLastAt'] as num?)?.toInt() ?? 0;
+  final today = DateTime.fromMillisecondsSinceEpoch(now);
+  for (var back = 0; back <= 7; back++) {
+    final day = DateTime(today.year, today.month, today.day - back, 12);
+    if (!days.contains(day.weekday % 7)) continue; // JS: Sunday = 0
+    final occurrence = DateTime(day.year, day.month, day.day, start.hour, start.minute)
+        .millisecondsSinceEpoch;
+    if (occurrence >= start.millisecondsSinceEpoch && occurrence <= now && occurrence > last) {
+      return occurrence;
+    }
+  }
+  return null;
+}
+
+/// Focus timer rules (desktop: shared/model.ts advanceTimer / timerAction).
+int phaseMs(String phase, Map<String, dynamic> settings) =>
+    ((phase == 'work'
+                ? settings['workMinutes']
+                : phase == 'break'
+                ? settings['breakMinutes']
+                : settings['longBreakMinutes']) as num? ??
+            25)
+        .toInt() *
+    60000;
+
+int timerRemaining(Map<String, dynamic> timer, int now) {
+  final endAt = timer['endAt'];
+  final value = timer['running'] == true && endAt is num
+      ? endAt.toInt() - now
+      : (timer['remainingMs'] as num? ?? 1500000).toInt();
+  return value < 0 ? 0 : value;
+}
+
+/// Finishes a running phase whose time is up. Returns the phase that just finished, or null.
+String? advanceTimer(Map<String, dynamic> timer, Map<String, dynamic> settings, int now) {
+  final endAt = timer['endAt'];
+  if (timer['running'] != true || endAt is! num || endAt > now) return null;
+  final finished = '${timer['phase']}';
+  if (finished == 'work') {
+    timer['sessions'] = ((timer['sessions'] as num?) ?? 0).toInt() + 1;
+    timer['completed'] = ((timer['completed'] as num?) ?? 0).toInt() + 1;
+  }
+  final every = ((settings['longBreakEvery'] as num?) ?? 4).toInt();
+  timer['phase'] = finished == 'work'
+      ? (timer['sessions'] as int) % every == 0
+            ? 'longBreak'
+            : 'break'
+      : 'work';
+  timer['running'] = false;
+  timer['endAt'] = null;
+  timer['remainingMs'] = phaseMs('${timer['phase']}', settings);
+  timer['lastCompletedAt'] = now;
+  return finished;
+}
+
+void timerAction(Map<String, dynamic> timer, Map<String, dynamic> settings, String action, int now) {
+  if (action == 'toggle') {
+    if (timer['running'] == true) {
+      timer['remainingMs'] = timerRemaining(timer, now);
+      timer['running'] = false;
+      timer['endAt'] = null;
+    } else {
+      timer['running'] = true;
+      timer['endAt'] = now + timerRemaining(timer, now);
+    }
+    return;
+  }
+  if (action == 'skip') timer['phase'] = timer['phase'] == 'work' ? 'break' : 'work';
+  if (action == 'work' || action == 'break') timer['phase'] = action;
+  timer['running'] = false;
+  timer['endAt'] = null;
+  timer['remainingMs'] = phaseMs('${timer['phase']}', settings);
+}
+
+String clockText(int ms) {
+  final seconds = (ms / 1000).ceil();
+  return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
+/// Quick capture, like the desktop app: "task Call Ahmad tomorrow" makes a task due tomorrow,
+/// anything else in auto mode becomes a note title.
+({String kind, String text, String due}) parseCapture(String input, String kind, [DateTime? now]) {
+  var text = input.trim(), resolved = kind, due = '';
+  final prefix = RegExp(r'^(task|todo|note)[:\s]+', caseSensitive: false).firstMatch(text);
+  if (kind == 'auto' && prefix != null) {
+    resolved = prefix.group(1)!.toLowerCase() == 'note' ? 'note' : 'task';
+    text = text.substring(prefix.end).trim();
+  } else if (kind == 'auto') {
+    resolved = 'note';
+  }
+  if (resolved == 'task') {
+    final word = RegExp(r'\s+(today|tomorrow)$', caseSensitive: false).firstMatch(text);
+    if (word != null) {
+      final d = now ?? DateTime.now();
+      due = localDate(word.group(1)!.toLowerCase() == 'tomorrow' ? DateTime(d.year, d.month, d.day + 1) : d);
+      text = text.substring(0, word.start).trim();
+    }
+  }
+  return (kind: resolved, text: text, due: due);
+}
