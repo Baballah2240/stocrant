@@ -100,6 +100,16 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        // Tabs follow the desktop order (Notes first); on narrow screens the bar scrolls.
+        Future<void> openTab(String label) async {
+          final tab = find.text(label).first;
+          await tester.ensureVisible(tab);
+          await tester.pumpAndSettle();
+          await tester.tap(tab);
+          await tester.pumpAndSettle();
+        }
+
+        await openTab('Translate');
         final source = find.byKey(const Key('translation-source'));
         await tester.enterText(source, 'Hello');
         await tester.pump();
@@ -109,6 +119,8 @@ void main() {
               .textDirection,
           TextDirection.rtl,
         );
+        await tester.ensureVisible(find.byTooltip('Swap languages'));
+        await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Swap languages'));
         await tester.pump();
         expect(
@@ -116,19 +128,9 @@ void main() {
           TextDirection.rtl,
         );
         expect(tester.widget<TextField>(source).controller!.text, 'Hello');
-        if (width < 760) {
-          await tester.tap(find.byTooltip('Open navigation menu'));
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(find.text('Notes').first);
-        await tester.pumpAndSettle();
+        await openTab('Notes');
         expect(find.text('New note'), findsOneWidget);
-        if (width < 760) {
-          await tester.tap(find.byTooltip('Open navigation menu'));
-          await tester.pumpAndSettle();
-        }
-        await tester.tap(find.text('Translate').first);
-        await tester.pumpAndSettle();
+        await openTab('Translate');
         expect(tester.widget<TextField>(source).controller!.text, 'Hello');
         expect(tester.takeException(), isNull);
         expect(
@@ -156,6 +158,31 @@ void main() {
       },
     );
   }
+
+  testWidgets('calculator keypad, answer and recent calculations work like the desktop app', (tester) async {
+    tester.view.physicalSize = const Size(1000, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = WorkspaceStore(WorkspaceStore.empty());
+    await tester.pumpWidget(IslandDesk(store: store, desktop: false));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Calculator').first);
+    await tester.pumpAndSettle();
+    for (final key in ['(', '1', '2', '+', '3', ')', '×', '2', '=']) {
+      await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text(key)));
+      await tester.pump();
+    }
+    expect(find.widgetWithText(SelectableText, '30'), findsOneWidget);
+    expect(find.text('= 30'), findsOneWidget);
+    expect(store.rows('calculations').single['expression'], '(12+3)×2');
+    await tester.tap(find.descendant(of: find.byType(GridView), matching: find.text('AC')));
+    await tester.pump();
+    expect(find.widgetWithText(SelectableText, '0'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    store.dispose();
+  });
 }
 
 extension RepeatText on String {

@@ -15,180 +15,365 @@ export 'translation_page.dart';
 void notice(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 Widget heading(String title, String subtitle) => Padding(
-  padding: const EdgeInsets.only(bottom: 20),
+  padding: const EdgeInsets.only(bottom: 16),
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        title,
-        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 8),
-      Text(subtitle, style: const TextStyle(color: clayMuted, height: 1.5)),
+      Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500, letterSpacing: -.5)),
+      const SizedBox(height: 4),
+      Text(subtitle, style: const TextStyle(color: clayMuted, fontSize: 12, height: 1.5)),
     ],
   ),
 );
 
-class NotesPage extends StatelessWidget {
+class NotesPage extends StatefulWidget {
   final WorkspaceStore store;
   const NotesPage({super.key, required this.store});
-  Future<void> edit(BuildContext context, [Map<String, dynamic>? note]) async {
-    final title = TextEditingController(text: note?['title'] ?? ''),
-        body = TextEditingController(text: note?['body'] ?? '');
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(note == null ? 'New note' : 'Edit note'),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: title,
-                  maxLength: 200,
-                  decoration: const InputDecoration(labelText: 'Title'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: body,
-                  minLines: 5,
-                  maxLines: 10,
-                  maxLength: 20000,
-                  decoration: const InputDecoration(labelText: 'Your note'),
-                  textDirection: RegExp(r'[\u0600-\u06ff]').hasMatch(body.text)
-                      ? TextDirection.rtl
-                      : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    if (saved == true &&
-        (title.text.trim().isNotEmpty || body.text.trim().isNotEmpty)) {
-      final rows = store.rows('notes');
-      final value = {
-        ...?note,
-        'id': note?['id'] ?? store.newId(),
-        'title': title.text.trim(),
-        'body': body.text,
-        'pinned': note?['pinned'] ?? false,
-        'checklist': note?['checklist'] ?? false,
-        'updatedAt': DateTime.now().millisecondsSinceEpoch,
-      };
-      rows.removeWhere((n) => n['id'] == value['id']);
-      rows.insert(0, value);
-      store.setRows('notes', rows);
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+  @override
+  State<NotesPage> createState() => _NotesPageState();
+}
+
+class _NotesPageState extends State<NotesPage> {
+  final search = TextEditingController(), title = TextEditingController(), body = TextEditingController();
+  String selectedId = '';
+  bool editing = false; // narrow screens: list or editor
+  Timer? saveSoon;
+
+  WorkspaceStore get store => widget.store;
+
+  @override
+  void dispose() {
+    saveSoon?.cancel();
+    if (saveSoon != null) store.changed();
+    search.dispose();
     title.dispose();
     body.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get shown {
+    final query = search.text.toLowerCase();
+    final rows = store.rows('notes').where((n) => '${n['title']} ${n['body']}'.toLowerCase().contains(query)).toList();
+    rows.sort((a, b) {
+      final pinned = (b['pinned'] == true ? 1 : 0) - (a['pinned'] == true ? 1 : 0);
+      return pinned != 0 ? pinned : ((b['updatedAt'] as num?) ?? 0).compareTo((a['updatedAt'] as num?) ?? 0);
+    });
+    return rows;
+  }
+
+  void select(Map<String, dynamic> note) {
+    flush();
+    setState(() {
+      selectedId = '${note['id']}';
+      title.text = '${note['title'] ?? ''}';
+      body.text = '${note['body'] ?? ''}';
+      editing = true;
+    });
+  }
+
+  void create() {
+    flush();
+    final note = {'id': store.newId(), 'title': '', 'body': '', 'pinned': false, 'checklist': false, 'updatedAt': DateTime.now().millisecondsSinceEpoch};
+    store.setRows('notes', [note, ...store.rows('notes')]);
+    search.clear();
+    select(note);
+  }
+
+  /// Edits save a moment after typing stops, and immediately when leaving the note.
+  void edited() {
+    final notes = store.rows('notes');
+    final i = notes.indexWhere((n) => n['id'] == selectedId);
+    if (i < 0) return;
+    notes[i] = {...notes[i], 'title': title.text, 'body': body.text, 'updatedAt': DateTime.now().millisecondsSinceEpoch};
+    store.data['notes'] = notes;
+    saveSoon?.cancel();
+    saveSoon = Timer(const Duration(milliseconds: 400), () {
+      saveSoon = null;
+      store.changed();
+    });
+    setState(() {});
+  }
+
+  void flush() {
+    if (saveSoon == null) return;
+    saveSoon!.cancel();
+    saveSoon = null;
+    store.changed();
+  }
+
+  void patch(Map<String, dynamic> change) {
+    flush();
+    store.setRows('notes', [for (final n in store.rows('notes')) n['id'] == selectedId ? {...n, ...change} : n]);
+  }
+
+  void delete(Map<String, dynamic> note) {
+    flush();
+    final previous = store.rows('notes');
+    store.setRows('notes', previous.where((n) => n['id'] != note['id']).toList());
+    setState(() {
+      selectedId = '';
+      editing = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: const Text('Note deleted.'),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          final live = store.rows('notes');
+          if (!live.any((n) => n['id'] == note['id'])) store.setRows('notes', [note, ...live]);
+        },
+      ),
+    ));
+  }
+
+  static String ago(num? at) {
+    if (at == null) return '';
+    final d = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(at.toInt()));
+    if (d.inMinutes < 1) return 'Just now';
+    if (d.inHours < 1) return '${d.inMinutes} min ago';
+    if (d.inDays < 1) return '${d.inHours} h ago';
+    if (d.inDays < 7) return '${d.inDays} d ago';
+    final t = DateTime.fromMillisecondsSinceEpoch(at.toInt());
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${months[t.month - 1]} ${t.day}${t.year == DateTime.now().year ? '' : ', ${t.year}'}';
+  }
+
+  Widget list(List<Map<String, dynamic>> notes, int total) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text.rich(TextSpan(children: [
+        const TextSpan(text: 'All notes', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+        TextSpan(text: '  $total', style: const TextStyle(fontSize: 11, color: Color(0xff60606a))),
+      ])),
+      const SizedBox(height: 12),
+      TextField(
+        controller: search,
+        style: const TextStyle(fontSize: 12),
+        decoration: const InputDecoration(
+          hintText: 'Search notes',
+          prefixIcon: Icon(Icons.search_rounded, size: 16, color: Color(0xff6e6e77)),
+          prefixIconConstraints: BoxConstraints(minWidth: 32),
+          fillColor: Color(0xff161619),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8)), borderSide: BorderSide.none),
+          contentPadding: EdgeInsets.symmetric(vertical: 9),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: 10),
+      Expanded(
+        child: notes.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: Text(total == 0 ? 'Your next idea can start here.' : 'No notes match your search.', style: const TextStyle(color: Color(0xff73737d), fontSize: 12)),
+              )
+            : ListView(
+                children: [
+                  for (final note in notes)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Material(
+                        color: note['id'] == selectedId ? const Color(0xff1c1d21) : Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                          side: BorderSide(color: note['id'] == selectedId ? const Color(0xff303137) : Colors.transparent),
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(9),
+                          hoverColor: const Color(0xff17171b),
+                          onTap: () => select(note),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${note['title']}'.trim().isEmpty ? 'Untitled note' : '${note['title']}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    if (note['sticky'] is Map) const Icon(Icons.sticky_note_2_outlined, size: 13, color: deskLavender),
+                                    if (note['pinned'] == true) const Icon(Icons.push_pin_rounded, size: 13, color: deskLavender),
+                                  ],
+                                ),
+                                if ('${note['body']}'.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 5),
+                                  Text('${note['body']}'.trim().replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xff85858f))),
+                                ],
+                                const SizedBox(height: 6),
+                                Text(ago(note['updatedAt'] as num?), style: const TextStyle(fontSize: 10, color: Color(0xff666670))),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+      const SizedBox(height: 10),
+      FilledButton.icon(onPressed: create, icon: const Icon(Icons.add, size: 16), label: const Text('New note')),
+    ],
+  );
+
+  Widget editor(Map<String, dynamic>? note, bool narrow) {
+    if (note == null) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.edit_note_rounded, size: 40, color: Color(0xffb7b2d5)),
+            SizedBox(height: 12),
+            Text('Pick a note or start a new one', style: TextStyle(fontSize: 17)),
+            SizedBox(height: 6),
+            Text('Notes save as you type and stay on this device.', style: TextStyle(color: Color(0xff777781), fontSize: 12)),
+          ],
+        ),
+      );
+    }
+    final pinned = note['pinned'] == true, sticky = note['sticky'] is Map;
+    final words = body.text.trim().isEmpty ? 0 : body.text.trim().split(RegExp(r'\s+')).length;
+    final rtl = RegExp(r'^[^A-Za-z]*[\u0600-\u06ff]').hasMatch('${title.text} ${body.text}'.trim());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            if (narrow)
+              IconButton(
+                tooltip: 'All notes',
+                onPressed: () {
+                  flush();
+                  setState(() => editing = false);
+                },
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              ),
+            const Text('NOTE', style: TextStyle(fontSize: 9, letterSpacing: 1.3, fontWeight: FontWeight.w600, color: Color(0xff8a8a92))),
+            const Spacer(),
+            if (Platform.isWindows)
+              IconButton(
+                tooltip: sticky ? 'Bring back into the island' : 'Put on desktop',
+                isSelected: sticky,
+                iconSize: 17,
+                icon: const Icon(Icons.sticky_note_2_outlined),
+                selectedIcon: const Icon(Icons.sticky_note_2, color: deskLavender),
+                onPressed: () {
+                  final count = store.rows('notes').where((n) => n['sticky'] is Map).length;
+                  patch({'sticky': sticky ? null : {'x': 160 + 32 * (count % 8), 'y': 140 + 32 * (count % 8), 'width': 260, 'height': 240}});
+                },
+              ),
+            IconButton(
+              tooltip: pinned ? 'Unpin note' : 'Pin note',
+              isSelected: pinned,
+              iconSize: 17,
+              icon: const Icon(Icons.push_pin_outlined),
+              selectedIcon: const Icon(Icons.push_pin_rounded, color: deskLavender),
+              onPressed: () => patch({'pinned': !pinned}),
+            ),
+            IconButton(
+              tooltip: 'Delete note',
+              iconSize: 17,
+              icon: const Icon(Icons.delete_outline_rounded, color: Color(0xffd58c8c)),
+              onPressed: () => delete(note),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        TextField(
+          controller: title,
+          maxLength: 300,
+          autofocus: '${note['title']}'.isEmpty && '${note['body']}'.isEmpty,
+          textDirection: rtl ? TextDirection.rtl : null,
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w500, letterSpacing: -1, color: Color(0xfff0eff4)),
+          decoration: const InputDecoration(
+            counterText: '',
+            hintText: 'Note title',
+            hintStyle: TextStyle(color: Color(0xff696975)),
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: EdgeInsets.only(bottom: 10),
+          ),
+          onChanged: (_) => edited(),
+        ),
+        Expanded(
+          child: TextField(
+            controller: body,
+            maxLength: 200000,
+            maxLines: null,
+            expands: true,
+            textAlignVertical: TextAlignVertical.top,
+            textDirection: rtl ? TextDirection.rtl : null,
+            style: const TextStyle(fontSize: 13, height: 1.9, color: Color(0xffb2b2bd)),
+            decoration: const InputDecoration(
+              counterText: '',
+              hintText: 'Write a note',
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+            onChanged: (_) => edited(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Text('Edited ${RegExp(r'^[A-Z][a-z]{2} ').hasMatch(ago(note['updatedAt'] as num?)) ? ago(note['updatedAt'] as num?) : ago(note['updatedAt'] as num?).toLowerCase()}', style: const TextStyle(fontSize: 10, color: Color(0xff62626c))),
+            const Spacer(),
+            Text('$words words', style: const TextStyle(fontSize: 10, color: Color(0xff62626c))),
+          ],
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final rows = store.rows('notes');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        heading(
-          'A place for your thoughts.',
-          'Notes are saved on this device.',
-        ),
-        FilledButton.icon(
-          onPressed: () => edit(context),
-          icon: const Icon(Icons.add),
-          label: const Text('New note'),
-        ),
-        const SizedBox(height: 16),
-        Expanded(
-          child: rows.isEmpty
-              ? const Center(child: Text('Your next idea can start here.'))
-              : ListView.builder(
-                  itemCount: rows.length,
-                  itemBuilder: (context, i) {
-                    final note = rows[i];
-                    return ClayCard(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(16),
-                        title: Text(
-                          '${note['title']}'.isEmpty
-                              ? 'Untitled note'
-                              : '${note['title']}',
-                        ),
-                        subtitle: Text(
-                          '${note['body']}',
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () => edit(context, note),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                        if (Platform.isWindows)
-                          IconButton(
-                            tooltip: note['sticky'] is Map ? 'Bring back into the island' : 'Put on desktop',
-                            isSelected: note['sticky'] is Map,
-                            icon: const Icon(Icons.sticky_note_2_outlined),
-                            selectedIcon: const Icon(Icons.sticky_note_2),
-                            onPressed: () {
-                              final count = rows.where((n) => n['sticky'] is Map).length;
-                              store.setRows('notes', [
-                                for (final n in store.rows('notes'))
-                                  n['id'] != note['id']
-                                      ? n
-                                      : {
-                                          ...n,
-                                          // New stickies cascade so they don't stack exactly on top of each other.
-                                          'sticky': n['sticky'] is Map ? null : {'x': 160 + 32 * (count % 8), 'y': 140 + 32 * (count % 8), 'width': 260, 'height': 240},
-                                        },
-                              ]);
-                            },
-                          ),
-                        IconButton(
-                          tooltip: 'Delete note',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () {
-                            final previous = store.rows('notes');
-                            store.setRows(
-                              'notes',
-                              previous
-                                  .where((n) => n['id'] != note['id'])
-                                  .toList(),
-                            );
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Text('Note deleted.'),
-                                action: SnackBarAction(
-                                  label: 'Undo',
-                                  onPressed: () =>
-                                      store.setRows('notes', previous),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-        ),
-      ],
+    final all = store.rows('notes'), notes = shown;
+    var note = all.where((n) => n['id'] == selectedId).firstOrNull;
+    // Open the first note when nothing is chosen yet (like the desktop app).
+    if (note == null && selectedId.isEmpty && all.isNotEmpty) {
+      note = notes.isEmpty ? null : notes.first;
+      if (note != null) {
+        selectedId = '${note['id']}';
+        title.text = '${note['title'] ?? ''}';
+        body.text = '${note['body'] ?? ''}';
+      }
+    }
+    // Changed elsewhere (a desktop sticky, or Undo) while nothing is waiting to save here: show it.
+    if (note != null && saveSoon == null && (title.text != '${note['title'] ?? ''}' || body.text != '${note['body'] ?? ''}')) {
+      final fresh = note;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || saveSoon != null || fresh['id'] != selectedId) return;
+        if (title.text != '${fresh['title'] ?? ''}') title.text = '${fresh['title'] ?? ''}';
+        if (body.text != '${fresh['body'] ?? ''}') body.text = '${fresh['body'] ?? ''}';
+      });
+    }
+    return LayoutBuilder(
+      builder: (context, size) {
+        final narrow = size.maxWidth < 620;
+        if (narrow) return editing && note != null ? editor(note, true) : list(notes, all.length);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 214,
+              padding: const EdgeInsets.only(right: 18),
+              decoration: const BoxDecoration(border: Border(right: BorderSide(color: Color(0xff222226)))),
+              child: list(notes, all.length),
+            ),
+            const SizedBox(width: 24),
+            Expanded(child: editor(note, false)),
+          ],
+        );
+      },
     );
   }
 }
@@ -287,6 +472,9 @@ class _TasksPageState extends State<TasksPage> {
   Widget priorityMenu(String value, ValueChanged<String> onChanged) =>
       DropdownButton<String>(
         value: value,
+        isDense: true,
+        style: const TextStyle(fontSize: 11, color: Color(0xffb0b0b9)),
+        dropdownColor: const Color(0xff1c1c20),
         underline: const SizedBox.shrink(),
         items: [
           for (final p in priorities)
@@ -298,6 +486,9 @@ class _TasksPageState extends State<TasksPage> {
   Widget repeatMenu(String value, ValueChanged<String> onChanged) =>
       DropdownButton<String>(
         value: value,
+        isDense: true,
+        style: const TextStyle(fontSize: 11, color: Color(0xffb0b0b9)),
+        dropdownColor: const Color(0xff1c1c20),
         underline: const SizedBox.shrink(),
         items: [
           const DropdownMenuItem(value: '', child: Text('No repeat')),
@@ -402,73 +593,189 @@ class _TasksPageState extends State<TasksPage> {
     final all = store.rows('tasks'), today = localDate();
     final tasks = visibleTasks(all, filter, today);
     final open = all.where((t) => t['done'] != true).length;
+    const small = TextStyle(fontSize: 11, color: Color(0xffb0b0b9));
+    Color priorityColor(Object? p) => p == 'high' ? const Color(0xffd59785) : p == 'low' ? const Color(0xff859a8d) : const Color(0xff8b8b96);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        heading('One thing at a time.', '${all.length - open} complete · $open to go'),
         Row(
           children: [
-            Expanded(
-              child: TextField(
-                controller: input,
-                maxLength: 2000,
-                decoration: const InputDecoration(labelText: 'Add a task', counterText: ''),
-                onSubmitted: (_) => add(),
-              ),
+            const Expanded(child: Text('Task list', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, letterSpacing: -.5))),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(color: const Color(0xff19191d), border: Border.all(color: const Color(0xff2b2b2e)), borderRadius: BorderRadius.circular(20)),
+              child: Text('${all.length - open} complete · $open to go', style: const TextStyle(fontSize: 11, color: Color(0xff9797a1))),
             ),
-            const SizedBox(width: 12),
-            IconButton.filled(tooltip: 'Add task', onPressed: add, icon: const Icon(Icons.add)),
           ],
         ),
-        Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          priorityMenu(priority, (v) => setState(() => priority = v)),
-          repeatMenu(repeat, (v) => setState(() => repeat = v)),
-          TextButton.icon(
-            icon: const Icon(Icons.event_outlined),
-            label: Text(due.isEmpty ? 'No due date' : 'Due ${dueLabel(due)}'),
-            onPressed: () async {
-              final v = await pickDate(due);
-              if (v != null) setState(() => due = v);
-            },
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final (value, label) in const [('today', 'Today'), ('all', 'All tasks'), ('done', 'Completed')])
+              Padding(
+                padding: const EdgeInsets.only(right: 5),
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    backgroundColor: filter == value ? const Color(0xff23232a) : null,
+                    foregroundColor: filter == value ? deskLavender : const Color(0xff7f7f89),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    minimumSize: Size.zero,
+                  ),
+                  onPressed: () => setState(() => filter = value),
+                  child: Text(label, style: const TextStyle(fontSize: 11)),
+                ),
+              ),
+          ],
+        ),
+        // Capture card.
+        Container(
+          margin: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
+          decoration: BoxDecoration(color: const Color(0xff161619), border: Border.all(color: const Color(0xff2a2a30)), borderRadius: BorderRadius.circular(12)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.add_rounded, size: 18, color: Color(0xff6d6d78)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: input,
+                      maxLength: 2000,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: const InputDecoration(
+                        counterText: '',
+                        hintText: 'Enter a task',
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => add(),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: input.text.trim().isEmpty ? null : add,
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 12)),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [Text('Add task'), SizedBox(width: 6), Icon(Icons.arrow_forward_rounded, size: 15)]),
+                  ),
+                ],
+              ),
+              const Divider(color: Color(0xff29292f)),
+              DefaultTextStyle.merge(
+                style: small,
+                child: Wrap(
+                  spacing: 14,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    priorityMenu(priority, (v) => setState(() => priority = v)),
+                    repeatMenu(repeat, (v) => setState(() => repeat = v)),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 30)),
+                      icon: const Icon(Icons.event_outlined, size: 15),
+                      label: Text(due.isEmpty ? 'No due date' : 'Due ${dueLabel(due)}', style: const TextStyle(fontSize: 11)),
+                      onPressed: () async {
+                        final v = await pickDate(due);
+                        if (v != null) setState(() => due = v);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ]),
-        const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'today', label: Text('Today')),
-            ButtonSegment(value: 'all', label: Text('All')),
-            ButtonSegment(value: 'done', label: Text('Completed')),
-          ],
-          selected: {filter},
-          onSelectionChanged: (v) => setState(() => filter = v.first),
         ),
-        const SizedBox(height: 14),
         Expanded(
           child: tasks.isEmpty
-              ? Center(child: Text(filter == 'done' ? 'Your completed tasks will collect here.' : 'A clear list. A little breathing room.'))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.check_box_outlined, size: 36, color: Color(0xffb7b2d5)),
+                      const SizedBox(height: 10),
+                      Text(filter == 'done' ? 'No completed tasks' : 'No tasks in this view', style: const TextStyle(fontSize: 17)),
+                      const SizedBox(height: 6),
+                      Text(filter == 'done' ? 'Your completed tasks will collect here.' : 'Add a task or choose a different filter.', style: const TextStyle(color: Color(0xff777781), fontSize: 12)),
+                    ],
+                  ),
+                )
               : ListView.builder(
                   itemCount: tasks.length,
                   itemBuilder: (context, i) {
                     final task = tasks[i], done = task['done'] == true, due = '${task['due'] ?? ''}';
                     final late = !done && due.isNotEmpty && due.compareTo(today) < 0;
-                    final repeat = task['repeat'];
-                    return ClayCard(
-                      child: ListTile(
-                        leading: Checkbox(value: done, onChanged: (_) => toggle(task)),
-                        title: Text('${task['text']}', style: TextStyle(decoration: done ? TextDecoration.lineThrough : null)),
-                        subtitle: Text(
-                          [
-                            '${task['priority'] ?? 'medium'}',
-                            if (due.isNotEmpty) late ? 'Overdue · ${dueLabel(due)}' : 'Due ${dueLabel(due)}',
-                            if (repeat is String && repeatLabels.containsKey(repeat)) '↻ ${repeatLabels[repeat]}',
-                          ].join(' · '),
-                          style: TextStyle(color: late ? Colors.red.shade400 : null),
-                        ),
+                    final repeat = task['repeat'], remind = '${task['reminderAt'] ?? ''}';
+                    return Container(
+                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xff212125)))),
+                      child: InkWell(
                         onTap: () => edit(task),
-                        trailing: IconButton(
-                          tooltip: 'Delete task',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => delete(task),
+                        hoverColor: const Color(0xff121215),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          child: Row(
+                            children: [
+                              // Square check, like the desktop list.
+                              InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => toggle(task),
+                                child: Tooltip(
+                                  message: done ? 'Reopen' : 'Complete',
+                                  child: Container(
+                                    width: 18,
+                                    height: 18,
+                                    decoration: BoxDecoration(
+                                      color: done ? clayMint : null,
+                                      border: Border.all(color: done ? const Color(0xff8bb69a) : const Color(0xff53535e)),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: done ? const Icon(Icons.check_rounded, size: 13, color: Color(0xff14241a)) : null,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  '${task['text']}',
+                                  style: TextStyle(fontSize: 13, height: 1.5, color: done ? const Color(0xff6f6f77) : null, decoration: done ? TextDecoration.lineThrough : null),
+                                ),
+                              ),
+                              if (remind.isNotEmpty) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.notifications_none_rounded, size: 14, color: Color(0xff8b8b96))),
+                              if (repeat is String && repeatLabels.containsKey(repeat))
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 8),
+                                  child: Tooltip(message: 'Repeats ${repeatLabels[repeat]!.toLowerCase()}', child: const Icon(Icons.repeat_rounded, size: 14, color: Color(0xff8b8b96))),
+                                ),
+                              SizedBox(
+                                width: 72,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Container(width: 5, height: 5, decoration: BoxDecoration(color: priorityColor(task['priority']), shape: BoxShape.circle)),
+                                    const SizedBox(width: 5),
+                                    Text('${task['priority'] ?? 'medium'}'.replaceRange(0, 1, '${task['priority'] ?? 'medium'}'[0].toUpperCase()), style: TextStyle(fontSize: 10, color: priorityColor(task['priority']))),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: 64,
+                                child: Text(
+                                  due.isEmpty ? '' : due == today ? 'Today' : dueLabel(due),
+                                  textAlign: TextAlign.right,
+                                  style: TextStyle(fontSize: 10, color: late ? const Color(0xffe9a68f) : const Color(0xff8a8a93)),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              IconButton(
+                                tooltip: 'Delete task',
+                                iconSize: 16,
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.delete_outline_rounded),
+                                onPressed: () => delete(task),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );
@@ -489,119 +796,243 @@ class CalculatorPage extends StatefulWidget {
 
 class _CalculatorPageState extends State<CalculatorPage> {
   final input = TextEditingController();
-  String result = '', error = '';
+  final focus = FocusNode();
+  String answer = '0', error = '';
+  static const keys = ['AC', '(', ')', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '%', '0', '.', '='];
+
   @override
   void dispose() {
     input.dispose();
+    focus.dispose();
     super.dispose();
   }
 
+  static String format(double n) {
+    if (n.abs() < 1e15 && n == n.truncateToDouble()) return n.toInt().toString();
+    final text = n.toStringAsPrecision(12);
+    return text.contains('e') ? text : text.replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
   void solve() {
+    final expression = input.text.trim();
+    if (expression.isEmpty) return;
     try {
-      final n = calculate(input.text);
-      final text = n.abs() < 1e15 && n == n.truncateToDouble()
-          ? n.toInt().toString()
-          : n.toStringAsPrecision(12).replaceFirst(RegExp(r'\.?0+$'), '');
+      final result = format(calculate(expression));
       setState(() {
-        result = text;
+        answer = result;
         error = '';
       });
-      widget.store.setRows(
-        'calculations',
-        [
-          {
-            'id': widget.store.newId(),
-            'expression': input.text,
-            'result': text,
-            'at': DateTime.now().millisecondsSinceEpoch,
-          },
-          ...widget.store.rows('calculations'),
-        ].take(30).toList(),
-      );
-    } catch (e) {
+      widget.store.setRows('calculations', [
+        {'id': widget.store.newId(), 'expression': expression, 'result': result, 'at': DateTime.now().millisecondsSinceEpoch},
+        ...widget.store.rows('calculations'),
+      ].take(200).toList());
+    } catch (_) {
       setState(() => error = 'Check your calculation and try again.');
     }
   }
 
+  void press(String key) {
+    switch (key) {
+      case '=':
+        solve();
+      case 'AC':
+        input.clear();
+        setState(() {
+          answer = '0';
+          error = '';
+        });
+      default:
+        final next = input.text + key;
+        input.value = TextEditingValue(text: next.length > 500 ? next.substring(0, 500) : next, selection: TextSelection.collapsed(offset: next.length.clamp(0, 500)));
+        setState(() => error = '');
+    }
+    focus.requestFocus();
+  }
+
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final history = widget.store.rows('calculations');
+    final calculator = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        heading(
-          'A little number crunching.',
-          'Keyboard-ready, with a local history.',
-        ),
+        const Text('EXPRESSION', style: TextStyle(fontSize: 9, letterSpacing: 1.7, fontWeight: FontWeight.w600, color: Color(0xff8a8a92))),
+        const SizedBox(height: 10),
         TextField(
           controller: input,
+          focusNode: focus,
+          autofocus: true,
           maxLength: 500,
+          textAlign: TextAlign.right,
+          style: const TextStyle(fontSize: 15, color: Color(0xffa4a4b0)),
           decoration: const InputDecoration(
-            labelText: 'Calculation',
-            hintText: '(12 + 8) × 3',
+            counterText: '',
+            hintText: 'Type a calculation…',
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: EdgeInsets.zero,
           ),
-          onSubmitted: (_) => solve(),
+          onChanged: (_) => error.isEmpty ? null : setState(() => error = ''),
+          onSubmitted: (_) {
+            solve();
+            focus.requestFocus();
+          },
         ),
-        SelectableText(result, style: const TextStyle(fontSize: 40)),
-        if (error.isNotEmpty)
-          Text(
-            error,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+        SizedBox(
+          height: 62,
+          child: FittedBox(
+            alignment: Alignment.centerRight,
+            fit: BoxFit.scaleDown,
+            child: SelectableText(
+              answer,
+              style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w300, letterSpacing: -1, fontFeatures: [FontFeature.tabularFigures()]),
+            ),
           ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        ),
+        SizedBox(
+          height: 16,
+          child: Text(error, textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, color: Color(0xffe8aa94))),
+        ),
+        const SizedBox(height: 6),
+        GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          // Fixed-height keys (43 px), like the desktop keypad.
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, mainAxisSpacing: 7, crossAxisSpacing: 7, mainAxisExtent: 46),
           children: [
-            for (final key in [
-              '7',
-              '8',
-              '9',
-              '÷',
-              '4',
-              '5',
-              '6',
-              '×',
-              '1',
-              '2',
-              '3',
-              '−',
-              '0',
-              '.',
-              '%',
-              '+',
-              '(',
-              ')',
-              '^',
-              'AC',
-            ])
-              SizedBox(
-                width: 64,
-                height: 48,
-                child: FilledButton.tonal(
-                  onPressed: () {
-                    if (key == 'AC') {
-                      input.clear();
-                    } else {
-                      input.text += key;
-                    }
-                  },
-                  child: Text(key),
+            for (final (i, key) in keys.indexed)
+              Material(
+                color: key == '='
+                    ? clayMint
+                    : i < 3
+                    ? const Color(0xff2d2d36)
+                    : '÷×−+'.contains(key)
+                    ? const Color(0xff262633)
+                    : const Color(0xff1d1d23),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: key == '=' ? BorderSide.none : const BorderSide(color: Color(0xff282830)),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  hoverColor: const Color(0x22ffffff),
+                  onTap: () => press(key),
+                  child: Center(
+                    child: Text(
+                      key,
+                      style: TextStyle(
+                        fontSize: key == '=' ? 22 : i < 3 ? 13 : 18,
+                        color: key == '='
+                            ? const Color(0xff182a20)
+                            : i < 3
+                            ? const Color(0xffcccbd9)
+                            : '÷×−+'.contains(key)
+                            ? deskLavender
+                            : deskText,
+                      ),
+                    ),
+                  ),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 16),
-        FilledButton(onPressed: solve, child: const Text('Calculate')),
-        const SizedBox(height: 20),
-        for (final row in widget.store.rows('calculations'))
-          ListTile(
-            title: Text('${row['expression']}'),
-            trailing: SelectableText('${row['result']}'),
-            onTap: () => setState(() => input.text = '${row['expression']}'),
-          ),
+        const SizedBox(height: 12),
+        const Text('Keyboard ready · Enter to calculate · % means ÷100', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: clayMuted)),
       ],
-    ),
-  );
+    );
+    final recent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(child: Text('Recent calculations', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+            if (history.isNotEmpty)
+              TextButton(
+                onPressed: () {
+                  final previous = widget.store.rows('calculations');
+                  widget.store.setRows('calculations', []);
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: const Text('History cleared.'),
+                    action: SnackBarAction(label: 'Undo', onPressed: () => widget.store.setRows('calculations', previous)),
+                  ));
+                },
+                child: const Text('Clear'),
+              ),
+          ],
+        ),
+        Expanded(
+          child: history.isEmpty
+              ? const Padding(padding: EdgeInsets.only(top: 20), child: Text('No calculations yet.', style: TextStyle(color: Color(0xff73737d), fontSize: 12)))
+              : ListView.separated(
+                  itemCount: history.length,
+                  separatorBuilder: (_, _) => const Divider(color: Color(0xff242429)),
+                  itemBuilder: (context, i) {
+                    final row = history[i];
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () {
+                              input.text = '${row['expression']}';
+                              setState(() {
+                                answer = '${row['result']}';
+                                error = '';
+                              });
+                              focus.requestFocus();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('${row['expression']}', style: const TextStyle(fontSize: 11, color: Color(0xff7e7e8a))),
+                                  const SizedBox(height: 4),
+                                  Text('= ${row['result']}', style: const TextStyle(fontSize: 17, color: Color(0xffd2d2dd), letterSpacing: -.5)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Copy result',
+                          iconSize: 16,
+                          icon: const Icon(Icons.copy_rounded),
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: '${row['result']}'));
+                            if (context.mounted) notice(context, 'Result copied.');
+                          },
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, size) {
+        // Wide: keypad and history side by side, like the desktop island. Narrow: stacked.
+        if (size.maxWidth >= 620) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: SingleChildScrollView(child: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440), child: calculator)))),
+              const SizedBox(width: 24),
+              Container(
+                width: 250,
+                padding: const EdgeInsets.only(left: 22),
+                decoration: const BoxDecoration(border: Border(left: BorderSide(color: Color(0xff232328)))),
+                child: recent,
+              ),
+            ],
+          );
+        }
+        return SingleChildScrollView(child: Column(children: [calculator, const SizedBox(height: 18), SizedBox(height: 260, child: recent)]));
+      },
+    );
+  }
 }
 
 class FocusPage extends StatelessWidget {

@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.13.0';
+const appVersion = '0.14.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,16 +79,16 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
   final openStickies = <String, String>{}; // note id -> what was last sent
   Timer? stickySave;
   final messenger = GlobalKey<ScaffoldMessengerState>();
-  final labels = ['Translate', 'Notes', 'Tasks', 'Calculator', 'Focus', 'Tools', 'Shortcuts', 'Settings'];
+  final labels = ['Notes', 'Tasks', 'Calculator', 'Focus', 'Tools', 'Shortcuts', 'Translate', 'Settings'];
   final icons = [
-    Icons.translate_rounded,
-    Icons.edit_note_rounded,
-    Icons.checklist_rounded,
+    Icons.description_outlined,
+    Icons.check_box_outlined,
     Icons.calculate_outlined,
     Icons.timer_outlined,
-    Icons.tune_rounded,
+    Icons.handyman_outlined,
     Icons.open_in_new_rounded,
-    Icons.settings_outlined,
+    Icons.translate_rounded,
+    Icons.tune_rounded,
   ];
   bool get desktop => widget.desktop ?? Platform.isWindows;
   WorkspaceStore get store => widget.store;
@@ -377,16 +377,6 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
       title: 'Island Desk',
       theme: clayTheme,
       scaffoldMessengerKey: messenger,
-      builder: (context, child) => DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xff544271), clayBase, Color(0xff3b5852)],
-          ),
-        ),
-        child: child,
-      ),
       home: Builder(
         builder: (context) => switch (mode) {
           IslandMode.compact => CompactIsland(
@@ -422,13 +412,13 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
 
   Widget workspace(BuildContext context) {
     final pages = [
-      const TranslationPage(),
       NotesPage(store: store),
       TasksPage(store: store),
       CalculatorPage(store: store),
       FocusPage(store: store),
       const ToolsPage(),
       ShortcutsPage(store: store),
+      const TranslationPage(),
       SettingsPage(
         store: store,
         applyShortcut: applyShortcut,
@@ -436,93 +426,210 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver {
         onWeatherChanged: refreshWeather,
       ),
     ];
+    final now = DateTime.now();
+    final open = store.rows('tasks').where((t) => t['done'] != true).length;
+    final translating = labels[selected] == 'Translate';
+    final narrow = MediaQuery.sizeOf(context).width < 560;
     return CallbackShortcuts(
       bindings: {
-        // Esc folds the island; Ctrl+1-8 switches sections.
+        // Esc folds the island; Ctrl+1-8 switches sections, in the same order as the desktop app.
         if (desktop) const SingleActivator(LogicalKeyboardKey.escape): () => setMode(IslandMode.compact),
         for (var i = 0; i < pages.length; i++)
           SingleActivator(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i), control: true): () => setState(() => selected = i),
       },
       child: Focus(
         autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 760;
-            return Scaffold(
-              appBar: AppBar(
-                title: const Text('Island Desk', style: TextStyle(fontWeight: FontWeight.w600)),
-                actions: [
-                  if (desktop)
-                    IconButton(
-                      tooltip: 'Fold island (Esc)',
-                      onPressed: () => setMode(IslandMode.compact),
-                      icon: const Icon(Icons.unfold_less_rounded),
+        child: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: narrow ? 14 : 26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Top bar: brand, battery, clock, settings, fold.
+                  Container(
+                    height: 60,
+                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xff212124)))),
+                    child: Row(
+                      children: [
+                        const BrandMark(),
+                        const SizedBox(width: 9),
+                        const Text.rich(TextSpan(children: [
+                          TextSpan(text: 'island', style: TextStyle(fontWeight: FontWeight.w600)),
+                          TextSpan(text: 'desk', style: TextStyle(color: Color(0xff919196))),
+                        ]), style: TextStyle(fontSize: 17, letterSpacing: -.7)),
+                        if (!narrow) const SizedBox(width: 10),
+                        if (!narrow) Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(border: Border.all(color: const Color(0xff333337)), borderRadius: BorderRadius.circular(4)),
+                          child: const Text('V$appVersion', style: TextStyle(fontSize: 8, letterSpacing: 1, color: Color(0xff74747b))),
+                        ),
+                        const Spacer(),
+                        if (battery != null) ...[
+                          Icon(battery!.charging ? Icons.battery_charging_full_rounded : Icons.battery_std_rounded, size: 16, color: battery!.level <= 15 && !battery!.charging ? const Color(0xffffb183) : deskSoft),
+                          const SizedBox(width: 3),
+                          Text('${battery!.level}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                          const SizedBox(width: 14),
+                        ],
+                        if (!narrow) Text(timeLabel(now), style: const TextStyle(fontSize: 11, color: deskSoft, fontFeatures: [FontFeature.tabularFigures()])),
+                        const SizedBox(width: 10),
+                        IconButton(
+                          tooltip: 'Settings',
+                          isSelected: selected == pages.length - 1,
+                          onPressed: () => setState(() => selected = pages.length - 1),
+                          icon: const Icon(Icons.tune_rounded, size: 18),
+                        ),
+                        if (desktop)
+                          IconButton(
+                            tooltip: 'Fold away · Esc',
+                            onPressed: () => setMode(IslandMode.compact),
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                          ),
+                      ],
                     ),
-                  IconButton(
-                    tooltip: 'About this version',
-                    icon: const Icon(Icons.info_outline_rounded),
-                    onPressed: () => showAboutDialog(
-                      context: context,
-                      applicationName: 'Island Desk',
-                      applicationVersion: appVersion,
-                      children: const [
-                        Text('Notes, tasks and focus stay on this device. Translation is the only online tool; weather uses Open-Meteo.'),
+                  ),
+                  // Date and section title.
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 20, 0, 18),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(dateLabel(now), style: const TextStyle(fontSize: 10, color: Color(0xff81818a), letterSpacing: .5)),
+                              const SizedBox(height: 6),
+                              Text(labels[selected], style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -1.1, height: 1.2)),
+                            ],
+                          ),
+                        ),
+                        Container(width: 4, height: 4, decoration: const BoxDecoration(color: clayMint, shape: BoxShape.circle)),
+                        const SizedBox(width: 6),
+                        Text(translating ? 'Internet required' : 'Local workspace', style: const TextStyle(fontSize: 10, color: Color(0xff85858e))),
+                      ],
+                    ),
+                  ),
+                  // Tabs.
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: deskPanel, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xff232326))),
+                    child: LayoutBuilder(
+                      builder: (context, size) {
+                        final fill = size.maxWidth >= 860;
+                        final tabs = [
+                          for (var i = 0; i < labels.length; i++)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 1),
+                              child: Material(
+                                color: selected == i ? const Color(0xff2a2a2f) : Colors.transparent,
+                                borderRadius: BorderRadius.circular(8),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  hoverColor: const Color(0xff1d1d21),
+                                  onTap: () => setState(() => selected = i),
+                                  child: Tooltip(
+                                    message: '${labels[i]} · Ctrl+${i + 1}',
+                                    waitDuration: const Duration(milliseconds: 600),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Icon(icons[i], size: 16, color: selected == i ? deskText : const Color(0xff888891)),
+                                          const SizedBox(width: 7),
+                                          Text(labels[i], style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: selected == i ? deskText : const Color(0xff888891))),
+                                          if (labels[i] == 'Tasks' && open > 0) ...[
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                              constraints: const BoxConstraints(minWidth: 15),
+                                              decoration: BoxDecoration(color: const Color(0xff414148), borderRadius: BorderRadius.circular(5)),
+                                              child: Text('$open', textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, color: Color(0xffc8c8cd))),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ];
+                        return fill
+                            ? Row(children: [for (final t in tabs) Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: t))])
+                            : SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: tabs));
+                      },
+                    ),
+                  ),
+                  if (store.saveError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: MaterialBanner(
+                        backgroundColor: const Color(0xff282327),
+                        content: Text(store.saveError!, style: const TextStyle(color: Color(0xffefb2b2))),
+                        actions: [TextButton(onPressed: store.changed, child: const Text('Retry save'))],
+                      ),
+                    ),
+                  const SizedBox(height: 20),
+                  Expanded(child: IndexedStack(index: selected, children: pages)),
+                  // Footer.
+                  Container(
+                    height: 40,
+                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xff222225)))),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 4,
+                          height: 4,
+                          decoration: BoxDecoration(color: store.saveError != null ? const Color(0xffd5b47f) : const Color(0xff66816b), shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(child: Text(
+                          overflow: TextOverflow.ellipsis,
+                          translating ? 'Translation drafts are not saved' : store.saveError != null ? 'Not saved yet' : 'Saved on this device',
+                          style: const TextStyle(fontSize: 10, color: Color(0xff66666f)),
+                        )),
+                        const Spacer(),
+                        if (!narrow) const Text('Less switching. More doing.', style: TextStyle(fontSize: 10, color: Color(0xff66666f))),
+                        if (desktop) ...[
+                          const SizedBox(width: 9),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: BoxDecoration(border: Border.all(color: const Color(0xff303035)), borderRadius: BorderRadius.circular(4)),
+                            child: const Text('esc', style: TextStyle(fontSize: 9, color: Color(0xff9999a3))),
+                          ),
+                          const SizedBox(width: 5),
+                          const Text('to fold away', style: TextStyle(fontSize: 10, color: Color(0xff66666f))),
+                        ],
                       ],
                     ),
                   ),
                 ],
               ),
-              drawer: wide
-                  ? null
-                  : NavigationDrawer(
-                      selectedIndex: selected,
-                      onDestinationSelected: (i) {
-                        setState(() => selected = i);
-                        Navigator.pop(context);
-                      },
-                      children: [
-                        const Padding(padding: EdgeInsets.all(24), child: Text('Workspace')),
-                        for (var i = 0; i < labels.length; i++)
-                          NavigationDrawerDestination(icon: Icon(icons[i]), label: Text(labels[i])),
-                      ],
-                    ),
-              body: SafeArea(
-                child: Column(
-                  children: [
-                    if (store.saveError != null)
-                      MaterialBanner(
-                        content: Text(store.saveError!),
-                        actions: [TextButton(onPressed: store.changed, child: const Text('Retry save'))],
-                      ),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          if (wide)
-                            NavigationRail(
-                              selectedIndex: selected,
-                              onDestinationSelected: (i) => setState(() => selected = i),
-                              labelType: NavigationRailLabelType.all,
-                              destinations: [
-                                for (var i = 0; i < labels.length; i++)
-                                  NavigationRailDestination(icon: Icon(icons[i]), label: Text(labels[i])),
-                              ],
-                            ),
-                          Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.all(wide ? 24 : 16),
-                              child: IndexedStack(index: selected, children: pages),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// The two slanted bars from the desktop island's logo.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 23,
+    height: 22,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Transform.rotate(angle: .38, child: Container(width: 7, height: 20, decoration: BoxDecoration(color: clayMint, borderRadius: BorderRadius.circular(6)))),
+        const SizedBox(width: 3),
+        Transform.rotate(angle: .38, child: Container(width: 7, height: 13, decoration: BoxDecoration(color: clayMint.withValues(alpha: .6), borderRadius: BorderRadius.circular(6)))),
+      ],
+    ),
+  );
 }

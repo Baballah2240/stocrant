@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Flutter 0.14.0 looks like the desktop island again: near-black panels, the islanddesk top bar with battery and clock, date and page title, the rounded tab bar (Notes, Tasks, Calculator, Focus, Tools, Shortcuts, Translate, Settings; Ctrl+1–8) and the save-status footer.
+- Calculator matches the desktop version: expression and large answer, a 4×5 keypad (AC, brackets, operators, %, mint =), typing and Enter, and a Recent calculations column with copy, reuse and Clear (with Undo). History keeps 200 entries.
+- Notes are two panes again: list with search, pinned first, and an editor that saves as you type, with pin, desktop sticky and delete (Undo) buttons. Narrow windows show list, then editor.
+- Tasks use the desktop list style: count pill, Today / All tasks / Completed, one capture card with priority, repeat and due date, and lined rows with priority dots, repeat/reminder icons and due dates.
+
 - Flutter 0.13.0: sticky notes on the desktop. Use the note icon in Notes to put a note on the desktop; drag its bar to move it, drag an edge to resize, type in it directly, and press × to send it back. Position, size and text are saved, and a note on an unplugged monitor reopens on a visible screen.
 - Windows installer for the Flutter app: `npm run flutter:installer` makes `release/Island-Desk-Setup-<version>.exe`. Per-user, no admin, Start menu and desktop shortcuts, clean uninstall that keeps your notes and tasks.
 

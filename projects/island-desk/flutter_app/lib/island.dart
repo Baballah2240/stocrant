@@ -94,7 +94,7 @@ class CompactIsland extends StatelessWidget {
     onEnter: (_) => onHover(true),
     onExit: (_) => onHover(false),
     child: Material(
-      color: const Color(0xff17151f),
+      color: deskBackground,
       child: InkWell(
         onTap: onOpen,
         child: Padding(
@@ -202,7 +202,7 @@ class _PreviewIslandState extends State<PreviewIsland> {
       onEnter: (_) => widget.onHover(true),
       onExit: (_) => widget.onHover(false),
       child: Material(
-        color: const Color(0xff17151f),
+        color: deskBackground,
         child: Listener(
           // The mouse wheel switches pages, like the desktop island.
           onPointerSignal: (event) {
@@ -452,7 +452,7 @@ class _QuickCaptureState extends State<QuickCapture> {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: const Color(0xff17151f),
+    color: deskBackground,
     child: Padding(
       padding: const EdgeInsets.all(18),
       child: Column(
