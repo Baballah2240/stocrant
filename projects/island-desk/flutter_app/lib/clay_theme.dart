@@ -435,7 +435,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [const Color(0xff16141c).withValues(alpha: .9), const Color(0xff09080d).withValues(alpha: .95)],
+                    colors: [const Color(0xff000000), const Color(0xff000000)],
                   ),
                 ),
               ),
@@ -452,7 +452,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
                     duration: Motion.of(Motion.base),
                     child: const DecoratedBox(
                       decoration: BoxDecoration(
-                        gradient: RadialGradient(colors: [Color(0x14ffffff), Color(0x00ffffff)]),
+                        gradient: RadialGradient(colors: [Color(0x0affffff), Color(0x00ffffff)]),
                       ),
                     ),
                   ),
@@ -470,7 +470,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
                       gradient: const LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0x10ffffff), Color(0x00ffffff)],
+                        colors: [Color(0x08ffffff), Color(0x00ffffff)],
                       ),
                     ),
                   ),

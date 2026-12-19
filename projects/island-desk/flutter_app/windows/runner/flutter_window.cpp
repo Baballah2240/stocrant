@@ -5,12 +5,31 @@
 #include <algorithm>
 #include <string>
 #include <dwmapi.h>
+#include <mmdeviceapi.h>
+#include <endpointvolume.h>
 #include <shellapi.h>
 #include <windowsx.h>
 #include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "resource.h"
+
+namespace {
+// Default speakers' master volume, straight through Core Audio: instant, and mute is real mute.
+IAudioEndpointVolume* DefaultSpeakerVolume() {
+  IMMDeviceEnumerator* enumerator = nullptr;
+  if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator),
+                              reinterpret_cast<void**>(&enumerator)))) return nullptr;
+  IMMDevice* device = nullptr;
+  IAudioEndpointVolume* volume = nullptr;
+  if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &device))) {
+    device->Activate(__uuidof(IAudioEndpointVolume), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&volume));
+    device->Release();
+  }
+  enumerator->Release();
+  return volume;
+}
+}  // namespace
 
 namespace {
 constexpr UINT kTrayMessage = WM_APP + 1;
@@ -679,6 +698,22 @@ bool FlutterWindow::OnCreate() {
     } else if (method == "stickyClose") {
       CloseSticky(Arg<std::string>(args, "id").value_or(""));
       result->Success();
+    } else if (method == "volume") {
+      IAudioEndpointVolume* volume = DefaultSpeakerVolume();
+      if (!volume) { result->Error("volume", "No speakers found."); return; }
+      const int64_t level = IntArg(args, "level", -1);
+      if (level >= 0) volume->SetMasterVolumeLevelScalar(static_cast<float>(std::min<int64_t>(level, 100)) / 100.f, nullptr);
+      if (const auto mute = Arg<bool>(args, "mute")) volume->SetMute(*mute ? TRUE : FALSE, nullptr);
+      else if (level > 0) volume->SetMute(FALSE, nullptr);
+      float scalar = 0;
+      BOOL muted = FALSE;
+      volume->GetMasterVolumeLevelScalar(&scalar);
+      volume->GetMute(&muted);
+      volume->Release();
+      flutter::EncodableMap state;
+      state[flutter::EncodableValue("level")] = flutter::EncodableValue(static_cast<int>(std::lround(scalar * 100)));
+      state[flutter::EncodableValue("muted")] = flutter::EncodableValue(muted == TRUE);
+      result->Success(flutter::EncodableValue(state));
     } else if (method == "foregroundApp") {
       // The app you were working in before pointing at the island.
       flutter::EncodableMap app;

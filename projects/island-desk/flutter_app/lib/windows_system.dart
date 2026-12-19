@@ -227,7 +227,16 @@ class WindowsSystem {
     }
   }
 
-  Future<int?> volume([int? level]) async {
+  /// Speaker volume 0–100 (0 when muted). Uses the app's native Core Audio call, which is
+  /// instant; falls back to the PowerShell script outside the desktop runner.
+  Future<int?> volume([int? level, bool? mute]) async {
+    try {
+      final state = await const MethodChannel('islanddesk/platform').invokeMapMethod<String, Object?>('volume', {
+        'level': ?level,
+        'mute': ?mute,
+      });
+      if (state != null) return state['muted'] == true ? 0 : (state['level'] as num?)?.round();
+    } catch (_) {}
     try {
       final args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', await _script('volume.ps1')];
       if (level != null) args.addAll(['-Level', '${level.clamp(0, 100)}']);

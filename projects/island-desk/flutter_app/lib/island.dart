@@ -499,12 +499,12 @@ class _PreviewIslandState extends State<PreviewIsland> {
           volume,
           () {
             if (volume == null) return;
-            if (volume! > 0) {
-              mutedFrom = volume;
-              setVolume(0);
-            } else {
-              setVolume(mutedFrom ?? 40);
-            }
+            final mute = volume! > 0;
+            if (mute) mutedFrom = volume;
+            setState(() => volume = mute ? 0 : (mutedFrom ?? 40));
+            widget.system.volume(mute ? null : (mutedFrom ?? 40), mute).then((v) {
+              if (mounted && v != null) setState(() => volume = v);
+            });
           },
           setVolume,
           null,

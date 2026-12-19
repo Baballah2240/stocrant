@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0
+
+- Island pill is pure black.
+- Volume slider and mute now use native Windows Core Audio instead of a PowerShell script: instant, reliable, and mute is a real mute.
+
 ## 0.20.0
 
 - Island pill is smaller (300x38) with smaller text, and the glass is a deep near-black tint with a softer rim.
