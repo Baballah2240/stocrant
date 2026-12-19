@@ -1608,72 +1608,132 @@ class ShortcutsPage extends StatelessWidget {
     url.dispose();
   }
 
+  Future<void> open(BuildContext context, Map<String, dynamic> row) async {
+    final target = '${row['target']}';
+    final uri = Uri.tryParse(target);
+    try {
+      if (row['kind'] == 'website' && uri != null && ['http', 'https'].contains(uri.scheme)) {
+        if (Platform.isWindows) {
+          await Process.start('explorer.exe', [target], runInShell: false);
+        } else {
+          await const MethodChannel('islanddesk/platform').invokeMethod<void>('openUrl', {'url': target});
+        }
+      } else if (Platform.isWindows && (row['kind'] == 'app' || row['kind'] == 'folder')) {
+        await Process.start('explorer.exe', [target], runInShell: false);
+      } else if (context.mounted) {
+        notice(context, 'This shortcut is available on the Windows desktop.');
+      }
+    } catch (_) {
+      if (context.mounted) notice(context, 'Could not open this shortcut. Check its address.');
+    }
+  }
+
+  void remove(BuildContext context, Map<String, dynamic> row) {
+    final previous = store.rows('shortcuts');
+    store.setRows('shortcuts', [for (final r in previous) if (r['id'] != row['id']) r]);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Removed ${row['name']}.'), action: SnackBarAction(label: 'Undo', onPressed: () => store.setRows('shortcuts', previous))));
+  }
+
+  static const _tints = [ClayTone.selected, ClayTone.action, ClayTone.peach, ClayTone.control];
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      heading('Your usual places.', 'Website shortcuts, one tap away.'),
-      FilledButton.icon(
-        onPressed: () => add(context),
-        icon: const Icon(Icons.add),
-        label: const Text('Add website'),
-      ),
-      const SizedBox(height: 16),
-      Expanded(
-        child: ListView(
+  Widget build(BuildContext context) {
+    final rows = store.rows('shortcuts');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            for (final row in store.rows('shortcuts'))
-              ClayCard(
-                child: ListTile(
-                  leading: const Icon(Icons.open_in_new),
-                  title: Text('${row['name']}'),
-                  subtitle: Text(
-                    '${row['target']}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: () async {
-                    final target = '${row['target']}';
-                    final uri = Uri.tryParse(target);
-                    try {
-                      if (row['kind'] == 'website' &&
-                          uri != null &&
-                          ['http', 'https'].contains(uri.scheme)) {
-                        if (Platform.isWindows) {
-                          await Process.start('explorer.exe', [
-                            target,
-                          ], runInShell: false);
-                        } else {
-                          await const MethodChannel('islanddesk/platform')
-                              .invokeMethod<void>('openUrl', {'url': target});
-                        }
-                      } else if (Platform.isWindows &&
-                          (row['kind'] == 'app' || row['kind'] == 'folder')) {
-                        await Process.start('explorer.exe', [
-                          target,
-                        ], runInShell: false);
-                      } else {
-                        if (context.mounted) {
-                          notice(
-                            context,
-                            'This shortcut is available on the Windows desktop.',
-                          );
-                        }
-                      }
-                    } catch (_) {
-                      if (context.mounted) {
-                        notice(
-                          context,
-                          'Could not open this shortcut. Check its address.',
-                        );
-                      }
-                    }
-                  },
-                ),
+            Expanded(child: heading('Your usual places.', 'Website shortcuts, one tap away.')),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: ClayButton(
+                tone: ClayTone.action,
+                radius: 16,
+                onTap: () => add(context),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.add_rounded), SizedBox(width: 6), Text('Add website')]),
               ),
+            ),
           ],
         ),
-      ),
-    ],
-  );
+        Expanded(
+          child: rows.isEmpty
+              ? Center(
+                  child: Appear(
+                    child: Clay(
+                      radius: 24,
+                      padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 28),
+                      child: const Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.travel_explore_rounded, size: 34, color: clayLilac),
+                          SizedBox(height: 10),
+                          Text('No shortcuts yet', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                          SizedBox(height: 6),
+                          Text('Add the sites you open every day.', style: TextStyle(color: clayFaint, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.only(bottom: 8, top: 4),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisExtent: 92, crossAxisSpacing: 14, mainAxisSpacing: 14),
+                  itemCount: rows.length,
+                  itemBuilder: (context, i) {
+                    final row = rows[i];
+                    final name = '${row['name']}';
+                    final host = Uri.tryParse('${row['target']}')?.host ?? '${row['target']}';
+                    final tone = _tints[i % _tints.length];
+                    return Appear(
+                      key: ValueKey(row['id']),
+                      index: i,
+                      child: ClayButton(
+                        tone: ClayTone.card,
+                        radius: 20,
+                        tooltip: 'Open $name',
+                        padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+                        onTap: () => open(context, row),
+                        child: Row(
+                          children: [
+                            Clay(
+                              tone: tone,
+                              radius: 14,
+                              width: 44,
+                              height: 44,
+                              child: Center(child: Text(name.isEmpty ? '?' : name.characters.first.toUpperCase(), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: tone.ink))),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: clayText, fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 3),
+                                  Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: clayFaint, fontSize: 11, fontWeight: FontWeight.w400)),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove $name',
+                              iconSize: 16,
+                              visualDensity: VisualDensity.compact,
+                              color: clayFaint,
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => remove(context, row),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
 }

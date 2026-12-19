@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Flutter 0.16.0: Shortcuts are clay tiles with a coloured letter badge, the site's address, hover lift and a remove button (with Undo); empty state and an Add website button in mint.
+- Translate is clay: language pills that slide when swapped, a spinning mint swap button, source and translation cards, and a mint Translate button.
+- Desktop sticky notes match the app (plum body, lilac title bar) and move smoothly: they fade and rise in when placed, fade out when closed, turn slightly see-through while dragged, and the × lights up on hover. Painting is double-buffered, so resizing doesn't flicker.
+
 - Flutter 0.15.0 goes claymorphic, like the old desktop app: soft purple clay surfaces with raised edges and shadows, lilac selected pills, mint action buttons, and a sliding tab highlight.
 - Focus page matches the old version: Focus/Short break switch, a glowing progress ring with a rolling countdown, round reset/start/skip buttons, length steppers and session dots.
 - Tools page matches the old version: Convert (units with an animated swap), Dates (days between, shift by days) and Text (case changes, counts, copy).

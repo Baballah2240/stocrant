@@ -60,14 +60,44 @@ std::wstring FromCrlf(const std::wstring& text) {
   return out;
 }
 constexpr int kStickyBar = 30, kStickyEdit = 100;
-constexpr COLORREF kStickyPaper = RGB(250, 244, 214), kStickyBarColor = RGB(236, 222, 160), kStickyInk = RGB(40, 36, 30);
+// Clay colours, matching the app: a soft plum body, lilac title bar, light text.
+constexpr COLORREF kStickyPaper = RGB(60, 51, 85), kStickyBarTop = RGB(216, 196, 255),
+                   kStickyBarBottom = RGB(180, 154, 231), kStickyBarInk = RGB(42, 28, 61), kStickyInk = RGB(252, 244, 255),
+                   kStickyHover = RGB(160, 134, 214);
+constexpr UINT_PTR kStickyTimer = 7;
+// Motion: open = fade in and rise, close = fade out and sink, drag = slight see-through lift.
+enum class StickyAnim { none, open, close, lift, drop };
 struct Sticky {
   FlutterWindow* owner;
   std::string id;
   std::wstring title;
   HWND edit = nullptr;
   bool updating = false;
+  bool hover_close = false;
+  StickyAnim anim = StickyAnim::none;
+  ULONGLONG started = 0;
+  int from_alpha = 0, to_alpha = 255, rest_y = 0, alpha = 0;
 };
+double EaseOut(double t) { return 1 - (1 - t) * (1 - t) * (1 - t); }
+void StartStickyAnim(HWND hwnd, Sticky* sticky, StickyAnim anim, int to_alpha) {
+  sticky->anim = anim;
+  sticky->started = GetTickCount64();
+  sticky->from_alpha = sticky->alpha;
+  sticky->to_alpha = to_alpha;
+  SetTimer(hwnd, kStickyTimer, 10, nullptr);
+}
+void Gradient(HDC dc, RECT rect, COLORREF top, COLORREF bottom) {
+  const int h = std::max(1, static_cast<int>(rect.bottom - rect.top));
+  for (int y = 0; y < h; y++) {
+    const double t = static_cast<double>(y) / h;
+    auto mix = [t](int a, int b) { return static_cast<BYTE>(a + (b - a) * t); };
+    HBRUSH brush = CreateSolidBrush(RGB(mix(GetRValue(top), GetRValue(bottom)), mix(GetGValue(top), GetGValue(bottom)),
+                                        mix(GetBValue(top), GetBValue(bottom))));
+    RECT line{rect.left, rect.top + y, rect.right, rect.top + y + 1};
+    FillRect(dc, &line, brush);
+    DeleteObject(brush);
+  }
+}
 HFONT StickyFont(bool bold) {
   static HFONT regular = nullptr, heavy = nullptr;
   HFONT& font = bold ? heavy : regular;
@@ -143,7 +173,7 @@ void FlutterWindow::OpenSticky(const std::string& id, const std::wstring& title,
     rect.right = rect.left + w; rect.bottom = rect.top + h;
   }
   auto* sticky = new Sticky{this, id, title.empty() ? L"Note" : title};
-  HWND hwnd = CreateWindowEx(WS_EX_TOOLWINDOW, L"IslandDeskSticky", sticky->title.c_str(),
+  HWND hwnd = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_LAYERED, L"IslandDeskSticky", sticky->title.c_str(),
                              WS_POPUP | WS_THICKFRAME | WS_CLIPCHILDREN, rect.left, rect.top,
                              rect.right - rect.left, rect.bottom - rect.top, nullptr, nullptr,
                              GetModuleHandle(nullptr), sticky);
@@ -154,16 +184,32 @@ void FlutterWindow::OpenSticky(const std::string& id, const std::wstring& title,
   SetWindowText(sticky->edit, text.c_str());
   sticky->updating = false;
   stickies_[id] = hwnd;
+  sticky->rest_y = rect.top;
+  sticky->alpha = 0;
+  SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+  SetWindowPos(hwnd, nullptr, rect.left, rect.top + Px(16), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
   ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+  StartStickyAnim(hwnd, sticky, StickyAnim::open, 255);
   // Report the final position in case it was moved onto a visible screen.
-  SendMessage(hwnd, WM_EXITSIZEMOVE, 0, 0);
+  sticky->owner->SendMap({{flutter::EncodableValue("type"), flutter::EncodableValue("sticky-bounds")},
+                          {flutter::EncodableValue("note"), flutter::EncodableValue(id)},
+                          {flutter::EncodableValue("x"), flutter::EncodableValue(Dip(rect.left))},
+                          {flutter::EncodableValue("y"), flutter::EncodableValue(Dip(rect.top))},
+                          {flutter::EncodableValue("width"), flutter::EncodableValue(Dip(rect.right - rect.left))},
+                          {flutter::EncodableValue("height"), flutter::EncodableValue(Dip(rect.bottom - rect.top))}});
 }
 
-void FlutterWindow::CloseSticky(const std::string& id) {
+void FlutterWindow::CloseSticky(const std::string& id, bool animate) {
   if (auto found = stickies_.find(id); found != stickies_.end()) {
     HWND hwnd = found->second;
     stickies_.erase(found);
-    DestroyWindow(hwnd);
+    auto* sticky = reinterpret_cast<Sticky*>(GetWindowLongPtr(hwnd, GWLP_USERDATA));
+    if (!animate || !sticky) { DestroyWindow(hwnd); return; }
+    RECT window;
+    GetWindowRect(hwnd, &window);
+    sticky->rest_y = window.top;
+    EnableWindow(hwnd, FALSE);
+    StartStickyAnim(hwnd, sticky, StickyAnim::close, 0);  // destroys itself when faded out
   }
 }
 
@@ -217,6 +263,47 @@ LRESULT CALLBACK FlutterWindow::StickyProc(HWND hwnd, UINT message, WPARAM wpara
       if (point.y < bar) return PtInRect(&close, point) ? HTCLIENT : HTCAPTION;
       return HTCLIENT;
     }
+    case WM_TIMER: {
+      if (wparam != kStickyTimer) break;
+      const double length = sticky->anim == StickyAnim::open ? 240.0 : sticky->anim == StickyAnim::close ? 170.0 : 140.0;
+      const double t = std::min(1.0, (GetTickCount64() - sticky->started) / length);
+      const double e = EaseOut(t);
+      sticky->alpha = static_cast<int>(sticky->from_alpha + (sticky->to_alpha - sticky->from_alpha) * e);
+      SetLayeredWindowAttributes(hwnd, 0, static_cast<BYTE>(sticky->alpha), LWA_ALPHA);
+      if (sticky->anim == StickyAnim::open || sticky->anim == StickyAnim::close) {
+        RECT window;
+        GetWindowRect(hwnd, &window);
+        const int offset = sticky->anim == StickyAnim::open ? static_cast<int>(Px(16) * (1 - e)) : static_cast<int>(Px(10) * e);
+        SetWindowPos(hwnd, nullptr, window.left, sticky->rest_y + offset, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+      }
+      if (t >= 1) {
+        KillTimer(hwnd, kStickyTimer);
+        const bool closing = sticky->anim == StickyAnim::close;
+        sticky->anim = StickyAnim::none;
+        if (closing) DestroyWindow(hwnd);
+      }
+      return 0;
+    }
+    case WM_ENTERSIZEMOVE:
+      if (sticky->anim == StickyAnim::none || sticky->anim == StickyAnim::drop) StartStickyAnim(hwnd, sticky, StickyAnim::lift, 215);
+      return 0;
+    case WM_MOUSEMOVE: {
+      POINT point{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+      const bool over = PtInRect(&close, point) != FALSE;
+      if (over != sticky->hover_close) {
+        sticky->hover_close = over;
+        InvalidateRect(hwnd, &close, FALSE);
+        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, hwnd, 0};
+        TrackMouseEvent(&track);
+      }
+      return 0;
+    }
+    case WM_MOUSELEAVE:
+      if (sticky->hover_close) {
+        sticky->hover_close = false;
+        InvalidateRect(hwnd, &close, FALSE);
+      }
+      return 0;
     case WM_LBUTTONUP: {
       POINT point{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
       if (PtInRect(&close, point)) {
@@ -229,20 +316,43 @@ LRESULT CALLBACK FlutterWindow::StickyProc(HWND hwnd, UINT message, WPARAM wpara
       return 1;
     case WM_PAINT: {
       PAINTSTRUCT paint;
-      HDC dc = BeginPaint(hwnd, &paint);
-      HBRUSH paper = CreateSolidBrush(kStickyPaper), header = CreateSolidBrush(kStickyBarColor);
-      FillRect(dc, &client, paper);
-      RECT strip{0, 0, client.right, bar};
-      FillRect(dc, &strip, header);
+      HDC window_dc = BeginPaint(hwnd, &paint);
+      // Paint off-screen first so resizing and hover never flicker.
+      HDC dc = CreateCompatibleDC(window_dc);
+      HBITMAP bitmap = CreateCompatibleBitmap(window_dc, client.right, client.bottom);
+      HGDIOBJ old = SelectObject(dc, bitmap);
+      HBRUSH body = CreateSolidBrush(kStickyPaper);
+      FillRect(dc, &client, body);
+      DeleteObject(body);
+      Gradient(dc, RECT{0, 0, client.right, bar}, kStickyBarTop, kStickyBarBottom);
+      // A soft highlight on the bar's top edge and a shade under it, for the clay lip.
+      HPEN lip = CreatePen(PS_SOLID, 1, RGB(236, 226, 255)), shade = CreatePen(PS_SOLID, 1, RGB(40, 32, 58));
+      HGDIOBJ old_pen = SelectObject(dc, lip);
+      MoveToEx(dc, 0, 0, nullptr); LineTo(dc, client.right, 0);
+      SelectObject(dc, shade);
+      MoveToEx(dc, 0, bar, nullptr); LineTo(dc, client.right, bar);
+      SelectObject(dc, old_pen);
+      DeleteObject(lip); DeleteObject(shade);
+      if (sticky->hover_close) {
+        HBRUSH hover = CreateSolidBrush(kStickyHover);
+        HGDIOBJ old_brush = SelectObject(dc, hover);
+        HGDIOBJ none = SelectObject(dc, GetStockObject(NULL_PEN));
+        const int inset = Px(5);
+        RoundRect(dc, close.left + inset, close.top + inset, close.right - inset, close.bottom - inset, Px(10), Px(10));
+        SelectObject(dc, old_brush); SelectObject(dc, none);
+        DeleteObject(hover);
+      }
       SetBkMode(dc, TRANSPARENT);
-      SetTextColor(dc, kStickyInk);
+      SetTextColor(dc, kStickyBarInk);
       SelectObject(dc, StickyFont(true));
       RECT title{Px(12), 0, client.right - bar, bar};
       DrawText(dc, sticky->title.c_str(), -1, &title, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
       RECT cross = close;
       DrawText(dc, L"\u00d7", -1, &cross, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
-      DeleteObject(paper);
-      DeleteObject(header);
+      BitBlt(window_dc, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
+      SelectObject(dc, old);
+      DeleteObject(bitmap);
+      DeleteDC(dc);
       EndPaint(hwnd, &paint);
       return 0;
     }
@@ -264,6 +374,7 @@ LRESULT CALLBACK FlutterWindow::StickyProc(HWND hwnd, UINT message, WPARAM wpara
       }
       return 0;
     case WM_EXITSIZEMOVE: {
+      if (sticky->anim == StickyAnim::lift || sticky->alpha < 255) StartStickyAnim(hwnd, sticky, StickyAnim::drop, 255);
       RECT window;
       GetWindowRect(hwnd, &window);
       sticky->owner->SendMap({{flutter::EncodableValue("type"), flutter::EncodableValue("sticky-bounds")},
@@ -440,7 +551,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  while (!stickies_.empty()) CloseSticky(stickies_.begin()->first);
+  while (!stickies_.empty()) CloseSticky(stickies_.begin()->first, false);
   for (int id = 1; id <= kHotkeyCount; id++) UnregisterHotKey(GetHandle(), id);
   if (tray_added_) Shell_NotifyIcon(NIM_DELETE, &tray_);
   tray_added_ = false;

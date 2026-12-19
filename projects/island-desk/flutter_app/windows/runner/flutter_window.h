@@ -47,7 +47,7 @@ class FlutterWindow : public Win32Window {
   std::map<std::string, HWND> stickies_;
   void OpenSticky(const std::string& id, const std::wstring& title, const std::wstring& body,
                   int x, int y, int width, int height);
-  void CloseSticky(const std::string& id);
+  void CloseSticky(const std::string& id, bool animate = true);
   static LRESULT CALLBACK StickyProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
   void AddTray();
   void ShowTrayMenu();

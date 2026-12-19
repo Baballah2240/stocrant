@@ -72,8 +72,11 @@ class _TranslationPageState extends State<TranslationPage> {
     }
   }
 
-  Widget panel(bool result) => ClayCard(
-    margin: EdgeInsets.zero,
+  int turns = 0;
+  Widget panel(bool result) => Clay(
+    radius: 22,
+    deep: !result,
+    tone: result ? ClayTone.alt : ClayTone.card,
     child: Padding(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -86,10 +89,19 @@ class _TranslationPageState extends State<TranslationPage> {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const Spacer(),
-              Text(
-                result
-                    ? (arabic ? 'English' : 'العربية')
-                    : (arabic ? 'العربية' : 'English'),
+              AnimatedSwitcher(
+                duration: Motion.of(Motion.base),
+                transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a), child: c)),
+                child: Clay(
+                  key: ValueKey('$result$arabic'),
+                  tone: ClayTone.well,
+                  radius: 99,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  child: Text(
+                    result ? (arabic ? 'English' : 'العربية') : (arabic ? 'العربية' : 'English'),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: result ? clayMint : clayLilac),
+                  ),
+                ),
               ),
             ],
           ),
@@ -179,6 +191,18 @@ class _TranslationPageState extends State<TranslationPage> {
       ),
     ),
   );
+  Widget _lang(String text, bool from) => AnimatedSwitcher(
+    duration: Motion.of(Motion.base),
+    transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: Offset(from ? .15 : -.15, 0), end: Offset.zero).animate(a), child: c)),
+    child: Clay(
+      key: ValueKey(text),
+      tone: from ? ClayTone.selected : ClayTone.control,
+      radius: 99,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: from ? clayInk : clayText)),
+    ),
+  );
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, size) => Column(
@@ -198,26 +222,36 @@ class _TranslationPageState extends State<TranslationPage> {
                   style: TextStyle(color: clayMuted, height: 1.5),
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        arabic ? 'العربية / Arabic' : 'English',
-                        textAlign: TextAlign.center,
+                Clay(
+                  tone: ClayTone.well,
+                  radius: 99,
+                  padding: const EdgeInsets.all(5),
+                  child: Row(
+                    children: [
+                      Expanded(child: _lang(arabic ? 'العربية / Arabic' : 'English', true)),
+                      const SizedBox(width: 8),
+                      ClayButton(
+                        tooltip: 'Swap languages',
+                        tone: ClayTone.action,
+                        radius: 99,
+                        width: 42,
+                        height: 42,
+                        padding: EdgeInsets.zero,
+                        onTap: () {
+                          setState(() => turns++);
+                          swap();
+                        },
+                        child: AnimatedRotation(
+                          turns: turns / 2,
+                          duration: Motion.of(Motion.open),
+                          curve: Motion.spring,
+                          child: const Icon(Icons.swap_horiz_rounded),
+                        ),
                       ),
-                    ),
-                    IconButton.filledTonal(
-                      tooltip: 'Swap languages',
-                      onPressed: swap,
-                      icon: const Icon(Icons.swap_horiz_rounded),
-                    ),
-                    Expanded(
-                      child: Text(
-                        arabic ? 'English' : 'العربية / Arabic',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Expanded(child: _lang(arabic ? 'English' : 'العربية / Arabic', false)),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 18),
                 if (size.maxWidth >= 600)
@@ -265,26 +299,25 @@ class _TranslationPageState extends State<TranslationPage> {
               children: [
                 if (busy)
                   TextButton(onPressed: cancel, child: const Text('Cancel')),
-                FilledButton.icon(
-                  onPressed:
+                ClayButton(
+                  tone: ClayTone.action,
+                  radius: 16,
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                  onTap:
                       busy ||
                           source.text.trim().isEmpty ||
                           source.text.length > 3000
                       ? null
                       : translate,
-                  icon: busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.translate_rounded),
-                  label: Text(
-                    busy
-                        ? 'Translating…'
-                        : error == null
-                        ? 'Translate'
-                        : 'Try again',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      busy
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: clayMintInk))
+                          : const Icon(Icons.translate_rounded),
+                      const SizedBox(width: 8),
+                      Text(busy ? 'Translating…' : error == null ? 'Translate' : 'Try again'),
+                    ],
                   ),
                 ),
               ],

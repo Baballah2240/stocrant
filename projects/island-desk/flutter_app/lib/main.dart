@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.15.0';
+const appVersion = '0.16.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
