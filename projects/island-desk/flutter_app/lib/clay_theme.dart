@@ -435,7 +435,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [const Color(0xff2a2240).withValues(alpha: .62), const Color(0xff1c1630).withValues(alpha: .76)],
+                    colors: [const Color(0xff16141c).withValues(alpha: .9), const Color(0xff09080d).withValues(alpha: .95)],
                   ),
                 ),
               ),
@@ -452,7 +452,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
                     duration: Motion.of(Motion.base),
                     child: const DecoratedBox(
                       decoration: BoxDecoration(
-                        gradient: RadialGradient(colors: [Color(0x2effffff), Color(0x00ffffff)]),
+                        gradient: RadialGradient(colors: [Color(0x14ffffff), Color(0x00ffffff)]),
                       ),
                     ),
                   ),
@@ -470,7 +470,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
                       gradient: const LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0x26ffffff), Color(0x00ffffff)],
+                        colors: [Color(0x10ffffff), Color(0x00ffffff)],
                       ),
                     ),
                   ),
@@ -498,11 +498,11 @@ class _RimPainter extends CustomPainter {
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
+        ..strokeWidth = 1
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xb3ffffff), Color(0x1fffffff), Color(0x14ffffff), Color(0x66ffffff)],
+          colors: [Color(0x59ffffff), Color(0x14ffffff), Color(0x0affffff), Color(0x2effffff)],
           stops: [0, .35, .65, 1],
         ).createShader(rect),
     );

@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.19.0';
+const appVersion = '0.20.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -481,10 +481,10 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     return ClipRect(
       child: OverflowBox(
         alignment: compact ? Alignment.center : Alignment.topCenter,
-        minWidth: compact ? 360 : 420,
-        maxWidth: compact ? 360 : 420,
-        minHeight: compact ? 52 : 410,
-        maxHeight: compact ? 52 : 410,
+        minWidth: compact ? 300 : 420,
+        maxWidth: compact ? 300 : 420,
+        minHeight: compact ? 38 : 410,
+        maxHeight: compact ? 38 : 410,
         child: child,
       ),
     );

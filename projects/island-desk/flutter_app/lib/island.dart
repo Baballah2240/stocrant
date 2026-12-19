@@ -111,25 +111,25 @@ class CompactIsland extends StatelessWidget {
       child: InkWell(
         onTap: onOpen,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              Text(timeLabel(now), style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+              Text(timeLabel(now), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
               if (weather != null) ...[
                 const SizedBox(width: 10),
-                Text('${weather!.icon} ${weather!.temp}°', style: const TextStyle(color: clayMuted)),
+                Text('${weather!.icon} ${weather!.temp}°', style: const TextStyle(fontSize: 12, color: Color(0xffa9a3b8))),
               ],
               const SizedBox(width: 12),
               Expanded(
                 child: focus.isNotEmpty
-                    ? Text(focus, textAlign: TextAlign.center, style: const TextStyle(color: clayMint, fontFeatures: [FontFeature.tabularFigures()]))
+                    ? Text(focus, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: clayMint, fontFeatures: [FontFeature.tabularFigures()]))
                     : media.active
                     ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           MusicBars(playing: media.playing),
                           const SizedBox(width: 8),
-                          Flexible(child: Text(media.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: clayMuted))),
+                          Flexible(child: Text(media.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xffa9a3b8)))),
                         ],
                       )
                     : const SizedBox.shrink(),
@@ -137,7 +137,7 @@ class CompactIsland extends StatelessWidget {
               if (battery != null)
                 Text(
                   '${battery!.charging ? '⚡' : ''}${battery!.level}%',
-                  style: TextStyle(color: battery!.level <= 15 && !battery!.charging ? Colors.red.shade300 : clayMuted),
+                  style: TextStyle(fontSize: 12, color: battery!.level <= 15 && !battery!.charging ? Colors.red.shade300 : const Color(0xffa9a3b8)),
                 ),
             ],
           ),

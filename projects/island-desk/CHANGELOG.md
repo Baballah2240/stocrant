@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0
+
+- Island pill is smaller (300x38) with smaller text, and the glass is a deep near-black tint with a softer rim.
+
 ## Unreleased
 
 - Flutter 0.19.0: sticky notes have a pin button. Filled pin = the note stays above other windows; click it to let the note sit with your other windows instead. Each note remembers its choice.

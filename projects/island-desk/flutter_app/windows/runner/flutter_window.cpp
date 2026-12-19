@@ -541,7 +541,7 @@ void FlutterWindow::Place(const std::string& mode, int offset_y) {
   const UINT dpi = GetDpiForWindow(hwnd);
   const auto scale = [dpi](int value) { return MulDiv(value, dpi, 96); };
   int width = 1000, height = 720;
-  if (mode == "compact") { width = 360; height = 52; }
+  if (mode == "compact") { width = 300; height = 38; }
   else if (mode == "preview") { width = 420; height = 410; }
   else if (mode == "capture") { width = 560; height = 150; }
   width = (std::min)(scale(width), static_cast<int>(area.right - area.left));
