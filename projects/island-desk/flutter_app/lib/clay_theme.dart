@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Clay palette, from the desktop island's tokens (src/tokens.css): violet clay surfaces with
@@ -396,4 +398,229 @@ class ClayCard extends StatelessWidget {
     padding: margin ?? const EdgeInsets.symmetric(vertical: 4),
     child: Clay(radius: 18, child: Material(type: MaterialType.transparency, borderRadius: BorderRadius.circular(18), clipBehavior: Clip.antiAlias, child: child)),
   );
+}
+
+/// iOS-style liquid glass for the island. The window is see-through (Windows cannot clip its blur
+/// to a pill, so the desktop shows clear); this paints a tint, the bright rim, the lensing sheen
+/// across the top and a soft light that follows the pointer.
+class LiquidGlass extends StatefulWidget {
+  final Widget child;
+  final double radius;
+  const LiquidGlass({super.key, required this.child, required this.radius});
+  @override
+  State<LiquidGlass> createState() => _LiquidGlassState();
+}
+
+class _LiquidGlassState extends State<LiquidGlass> {
+  Offset? pointer;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onHover: (e) => setState(() => pointer = e.localPosition),
+    onExit: (_) => setState(() => pointer = null),
+    child: LayoutBuilder(
+      builder: (context, size) {
+        final r = BorderRadius.circular(math.min(widget.radius, size.maxHeight / 2));
+        final p = pointer;
+        final align = p == null || size.maxWidth == 0
+            ? const Alignment(0, -1.4)
+            : Alignment(p.dx / size.maxWidth * 2 - 1, p.dy / size.maxHeight * 2 - 1);
+        return ClipRRect(
+          borderRadius: r,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Tint: dark enough to read on any wallpaper, clear enough to see the blur.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [const Color(0xff2a2240).withValues(alpha: .62), const Color(0xff1c1630).withValues(alpha: .76)],
+                  ),
+                ),
+              ),
+              // Pointer light: slides with the mouse, like light through a lens.
+              AnimatedAlign(
+                alignment: align,
+                duration: Motion.of(const Duration(milliseconds: 380)),
+                curve: Motion.easeOut,
+                child: FractionallySizedBox(
+                  widthFactor: .9,
+                  heightFactor: 1.6,
+                  child: AnimatedOpacity(
+                    opacity: p == null ? .55 : 1,
+                    duration: Motion.of(Motion.base),
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(colors: [Color(0x2effffff), Color(0x00ffffff)]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Lensing sheen across the top edge.
+              Align(
+                alignment: Alignment.topCenter,
+                child: FractionallySizedBox(
+                  heightFactor: .5,
+                  widthFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: r,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x26ffffff), Color(0x00ffffff)],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Bright rim: light on the top-left, a softer catch on the bottom-right.
+              IgnorePointer(child: CustomPaint(painter: _RimPainter(r))),
+              Material(type: MaterialType.transparency, child: widget.child),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class _RimPainter extends CustomPainter {
+  final BorderRadius radius;
+  _RimPainter(this.radius);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = radius.toRRect(rect.deflate(.75));
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xb3ffffff), Color(0x1fffffff), Color(0x14ffffff), Color(0x66ffffff)],
+          stops: [0, .35, .65, 1],
+        ).createShader(rect),
+    );
+    // Inner glow just inside the rim gives the glass its thickness.
+    canvas.drawRRect(
+      radius.toRRect(rect.deflate(3)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)
+        ..color = const Color(0x14ffffff),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RimPainter old) => old.radius != radius;
+}
+
+/// A clay toggle: a sunken track with a raised knob that springs across.
+class ClaySwitch extends StatelessWidget {
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final String? label;
+  const ClaySwitch({super.key, required this.value, this.onChanged, this.label});
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onChanged != null;
+    return Semantics(
+      toggled: value,
+      enabled: enabled,
+      label: label,
+      child: MouseRegion(
+        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        child: GestureDetector(
+          onTap: enabled ? () => onChanged!(!value) : null,
+          child: Opacity(
+            opacity: enabled ? 1 : .45,
+            child: AnimatedContainer(
+              duration: Motion.of(Motion.base),
+              curve: Motion.easeOut,
+              width: 48,
+              height: 28,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(99),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: value ? [const Color(0xff2f5a4c), const Color(0xff3f7563)] : [const Color(0xff251f36), clayWell],
+                ),
+                border: Border.all(color: clayEdge),
+              ),
+              child: AnimatedAlign(
+                alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                duration: Motion.of(Motion.open),
+                curve: Motion.spring,
+                child: Clay(tone: value ? ClayTone.action : ClayTone.selected, radius: 99, width: 20, height: 20),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small glass button for the island: a clear pill with a bright rim that brightens on hover.
+class GlassChip extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final String? tooltip;
+  final bool round;
+  const GlassChip({super.key, required this.child, this.onTap, this.tooltip}) : round = false;
+  const GlassChip.icon({super.key, required this.child, this.onTap, this.tooltip}) : round = true;
+  @override
+  State<GlassChip> createState() => _GlassChipState();
+}
+
+class _GlassChipState extends State<GlassChip> {
+  bool hover = false, down = false;
+  @override
+  Widget build(BuildContext context) {
+    Widget chip = MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => hover = true),
+      onExit: (_) => setState(() => hover = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => down = true),
+        onTapCancel: () => setState(() => down = false),
+        onTapUp: (_) => setState(() => down = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: down ? .92 : hover ? 1.05 : 1,
+          duration: Motion.of(Motion.fast),
+          curve: Motion.spring,
+          child: AnimatedContainer(
+            duration: Motion.of(Motion.fast),
+            width: widget.round ? 38 : null,
+            height: widget.round ? 38 : null,
+            padding: widget.round ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(99),
+              color: Colors.white.withValues(alpha: hover ? .2 : .1),
+              border: Border.all(color: Colors.white.withValues(alpha: hover ? .5 : .28)),
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: DefaultTextStyle.merge(
+                style: const TextStyle(color: clayText, fontSize: 12, fontWeight: FontWeight.w600),
+                child: IconTheme.merge(data: const IconThemeData(color: clayText, size: 20), child: widget.child),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (widget.tooltip != null) chip = Tooltip(message: widget.tooltip!, child: chip);
+    return Semantics(button: true, label: widget.tooltip, child: chip);
+  }
 }

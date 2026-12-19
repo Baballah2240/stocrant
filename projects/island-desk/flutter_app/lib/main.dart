@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.16.0';
+const appVersion = '0.17.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -392,10 +392,11 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
       title: 'Island Desk',
       theme: clayTheme,
       scaffoldMessengerKey: messenger,
-      builder: (context, child) => DecoratedBox(decoration: const BoxDecoration(gradient: shellGradient), child: child),
+      // The pill and hover card are liquid glass over the desktop; everything else is clay.
+      builder: (context, child) => glass ? child! : DecoratedBox(decoration: const BoxDecoration(gradient: shellGradient), child: child),
       home: Builder(
         // Pill, preview, capture and workspace fade and settle into each other.
-        builder: (context) => AnimatedSwitcher(
+        builder: (context) => wrapGlass(AnimatedSwitcher(
           duration: Motion.of(Motion.base),
           switchInCurve: Motion.easeOut,
           switchOutCurve: Curves.easeIn,
@@ -430,8 +431,30 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
             onCancel: () => setMode(IslandMode.compact),
           ),
           IslandMode.expanded => workspace(context),
-        }),
-        ),
+        }.let(fixedSize)),
+        )),
+      ),
+    );
+  }
+
+  bool get glass => desktop && (mode == IslandMode.compact || mode == IslandMode.preview);
+
+  /// The glass stays put while the window morphs between pill and card; only the content fades.
+  Widget wrapGlass(Widget child) => glass ? LiquidGlass(radius: 28, child: child) : child;
+
+  /// While the window grows or shrinks, lay the content out at its final size and clip it,
+  /// so nothing squashes mid-animation.
+  Widget fixedSize(Widget child) {
+    if (!glass) return child;
+    final compact = mode == IslandMode.compact;
+    return ClipRect(
+      child: OverflowBox(
+        alignment: compact ? Alignment.center : Alignment.topCenter,
+        minWidth: compact ? 360 : 420,
+        maxWidth: compact ? 360 : 420,
+        minHeight: compact ? 52 : 330,
+        maxHeight: compact ? 52 : 330,
+        child: child,
       ),
     );
   }
@@ -696,4 +719,8 @@ class BrandMark extends StatelessWidget {
       ],
     ),
   );
+}
+
+extension _Let<T> on T {
+  R let<R>(R Function(T) f) => f(this);
 }

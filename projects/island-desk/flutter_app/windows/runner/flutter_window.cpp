@@ -1,5 +1,6 @@
 #include "flutter_window.h"
 
+#include <cmath>
 #include <optional>
 #include <algorithm>
 #include <string>
@@ -420,6 +421,33 @@ void FlutterWindow::ShowTrayMenu() {
   if (command) Send("tray", command);
 }
 
+namespace {
+constexpr UINT_PTR kMorphTimer = 42;
+// A gentle overshoot, so the glass settles like a drop of liquid.
+double EaseOutBack(double t) {
+  const double c1 = 1.25, c3 = c1 + 1;
+  return 1 + c3 * std::pow(t - 1, 3) + c1 * std::pow(t - 1, 2);
+}
+}  // namespace
+
+void FlutterWindow::ApplyGlass(bool glass) {
+  HWND hwnd = GetHandle();
+  // Clear glass: Flutter paints the tint, rim and sheen, and the area outside the pill is see-through.
+  // (Windows' acrylic always blurs the full rectangle, which showed square corners around the pill.)
+  const DWORD backdrop = 1;  // DWMSBT_NONE
+  DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof(backdrop));
+  const DWORD corners = glass ? 1 /* DWMWCP_DONOTROUND, the region rounds it */ : 2 /* DWMWCP_ROUND */;
+  DwmSetWindowAttribute(hwnd, 33, &corners, sizeof(corners));
+  glass_ = glass;
+}
+
+void FlutterWindow::ShapeWindow(int width, int height) {
+  HWND hwnd = GetHandle();
+  if (!glass_) { SetWindowRgn(hwnd, nullptr, TRUE); return; }
+  const int radius = glass_mode_ == "compact" ? height : MulDiv(56, GetDpiForWindow(hwnd), 96);
+  SetWindowRgn(hwnd, CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius), TRUE);
+}
+
 void FlutterWindow::Place(const std::string& mode, int offset_y) {
   HWND hwnd = GetHandle();
   // The island follows the monitor the pointer is on, like the desktop version.
@@ -438,12 +466,42 @@ void FlutterWindow::Place(const std::string& mode, int offset_y) {
   height = (std::min)(scale(height), static_cast<int>(area.bottom - area.top));
   const int x = area.left + (area.right - area.left - width) / 2;
   const int y = area.top + (std::min)(scale(offset_y), static_cast<int>(area.bottom - area.top - height));
+  const bool glass = mode == "compact" || mode == "preview";
+  const bool morph = glass && glass_ && IsWindowVisible(hwnd) && mode != glass_mode_;
+  glass_mode_ = mode;
+  KillTimer(hwnd, kMorphTimer);
+  if (morph) {
+    // Pill <-> card: grow or shrink smoothly from where the window is now.
+    GetWindowRect(hwnd, &morph_from_);
+    morph_to_ = RECT{x, y, x + width, y + height};
+    morph_started_ = GetTickCount64();
+    SetWindowPos(hwnd, topmost_ ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetTimer(hwnd, kMorphTimer, 8, nullptr);
+    return;
+  }
+  ApplyGlass(glass);
   SetWindowPos(hwnd, topmost_ ? HWND_TOPMOST : HWND_NOTOPMOST, x, y, width, height,
                SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+  ShapeWindow(width, height);
   if (mode == "expanded" || mode == "capture") {
     SetForegroundWindow(hwnd);
     if (flutter_controller_) SetFocus(flutter_controller_->view()->GetNativeWindow());
   }
+}
+
+void FlutterWindow::MorphStep() {
+  HWND hwnd = GetHandle();
+  const double t = (std::min)(1.0, (GetTickCount64() - morph_started_) / 340.0);
+  const double e = EaseOutBack(t);
+  const auto mix = [e](LONG a, LONG b) { return static_cast<int>(a + (b - a) * e); };
+  // Keep it centred and pinned to the top while the size changes.
+  const int width = mix(morph_from_.right - morph_from_.left, morph_to_.right - morph_to_.left);
+  const int height = (std::max)(8, mix(morph_from_.bottom - morph_from_.top, morph_to_.bottom - morph_to_.top));
+  const int centre = (morph_to_.left + morph_to_.right) / 2;
+  SetWindowPos(hwnd, nullptr, centre - width / 2, morph_to_.top, width, height,
+               SWP_NOZORDER | SWP_NOACTIVATE);
+  ShapeWindow(width, height);
+  if (t >= 1) KillTimer(hwnd, kMorphTimer);
 }
 
 bool FlutterWindow::OnCreate() {
@@ -456,6 +514,11 @@ bool FlutterWindow::OnCreate() {
   SetWindowLongPtr(hwnd, GWL_EXSTYLE, WS_EX_TOOLWINDOW);
   const DWORD round = 2;  // DWMWCP_ROUND
   DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
+  // Let the acrylic backdrop show through wherever Flutter paints transparent (the glass island).
+  const MARGINS sheet{-1, -1, -1, -1};
+  DwmExtendFrameIntoClientArea(hwnd, &sheet);
+  const BOOL dark = TRUE;
+  DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
   SetWindowText(hwnd, L"Island Desk");
 
   RECT frame = GetClientArea();
@@ -577,6 +640,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_HOTKEY:
       Send("hotkey", static_cast<int64_t>(wparam));
       return 0;
+    case WM_TIMER:
+      if (wparam == kMorphTimer) { MorphStep(); return 0; }
+      break;
     case WM_ACTIVATE:
       if (LOWORD(wparam) == WA_INACTIVE) Send("blur");
       break;

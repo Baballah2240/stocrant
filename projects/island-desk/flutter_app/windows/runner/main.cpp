@@ -2,13 +2,19 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <string>
+
 #include "flutter_window.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // One island at a time: a second launch opens the running one instead.
-  HANDLE single = ::CreateMutex(nullptr, TRUE, L"Local\\IslandDeskFlutterSingleInstance");
+  // ISLAND_DESK_PROFILE gives a separate instance for development and screenshots.
+  wchar_t profile[64] = L"";
+  ::GetEnvironmentVariable(L"ISLAND_DESK_PROFILE", profile, 64);
+  const std::wstring mutex_name = std::wstring(L"Local\\IslandDeskFlutterSingleInstance") + profile;
+  HANDLE single = ::CreateMutex(nullptr, TRUE, mutex_name.c_str());
   if (single && ::GetLastError() == ERROR_ALREADY_EXISTS) {
     if (HWND running = ::FindWindow(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Island Desk")) {
       ::PostMessage(running, WM_APP + 2, 0, 0);

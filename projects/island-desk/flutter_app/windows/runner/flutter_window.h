@@ -52,6 +52,14 @@ class FlutterWindow : public Win32Window {
   void AddTray();
   void ShowTrayMenu();
   void Place(const std::string& mode, int offset_y);
+  // Liquid-glass island: acrylic backdrop, rounded region, and a smooth pill <-> card morph.
+  bool glass_ = false;
+  std::string glass_mode_;
+  RECT morph_from_{}, morph_to_{};
+  ULONGLONG morph_started_ = 0;
+  void ApplyGlass(bool glass);
+  void ShapeWindow(int width, int height);
+  void MorphStep();
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

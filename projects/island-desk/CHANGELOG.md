@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Flutter 0.17.0: the island is liquid glass, like iOS: a see-through pill with a bright rim, a lens sheen along the top and a soft light that follows the pointer. Corners are truly rounded; the desktop shows through.
+- Hovering the island morphs it smoothly: the pill grows into the card with a slight springy overshoot and shrinks back the same way, while the content fades across. The card has animated page dots, sliding pages and glass buttons.
+- Settings are clay: grouped cards (Island, Shortcuts, Your data, Alerts and motion, Focus lengths, Weather) in two columns, clay switches with a springy knob, round steppers, and a new Reduce motion switch.
+- Quick capture is clay too.
+
 - Flutter 0.16.0: Shortcuts are clay tiles with a coloured letter badge, the site's address, hover lift and a remove button (with Undo); empty state and an Add website button in mint.
 - Translate is clay: language pills that slide when swapped, a spinning mint swap button, source and translation cards, and a mint Translate button.
 - Desktop sticky notes match the app (plum body, lilac title bar) and move smoothly: they fade and rise in when placed, fade out when closed, turn slightly see-through while dragged, and the × lights up on hover. Painting is double-buffered, so resizing doesn't flicker.

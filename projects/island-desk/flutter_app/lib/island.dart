@@ -94,7 +94,7 @@ class CompactIsland extends StatelessWidget {
     onEnter: (_) => onHover(true),
     onExit: (_) => onHover(false),
     child: Material(
-      color: deskBackground,
+      type: MaterialType.transparency,
       child: InkWell(
         onTap: onOpen,
         child: Padding(
@@ -202,7 +202,7 @@ class _PreviewIslandState extends State<PreviewIsland> {
       onEnter: (_) => widget.onHover(true),
       onExit: (_) => widget.onHover(false),
       child: Material(
-        color: deskBackground,
+        type: MaterialType.transparency,
         child: Listener(
           // The mouse wheel switches pages, like the desktop island.
           onPointerSignal: (event) {
@@ -226,12 +226,25 @@ class _PreviewIslandState extends State<PreviewIsland> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Expanded(child: switch (page) {
-                  'music' => music(media),
-                  'hardware' => hardware(),
-                  'controls' => controls(),
-                  _ => today(),
-                }),
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: Motion.of(Motion.base),
+                    switchInCurve: Motion.easeOut,
+                    transitionBuilder: (c, a) => FadeTransition(
+                      opacity: a,
+                      child: SlideTransition(position: Tween(begin: const Offset(0, .06), end: Offset.zero).animate(a), child: c),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey(page),
+                      child: switch (page) {
+                        'music' => music(media),
+                        'hardware' => hardware(),
+                        'controls' => controls(),
+                        _ => today(),
+                      },
+                    ),
+                  ),
+                ),
                 if (error.isNotEmpty) Text(error, style: TextStyle(color: Colors.red.shade300, fontSize: 12)),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -241,7 +254,9 @@ class _PreviewIslandState extends State<PreviewIsland> {
                         message: p[0].toUpperCase() + p.substring(1),
                         child: InkWell(
                           onTap: () => open(p),
-                          child: Container(
+                          child: AnimatedContainer(
+                            duration: Motion.of(Motion.open),
+                            curve: Motion.spring,
                             width: page == p ? 18 : 8,
                             height: 8,
                             margin: const EdgeInsets.all(4),
@@ -250,7 +265,7 @@ class _PreviewIslandState extends State<PreviewIsland> {
                         ),
                       ),
                     const Spacer(),
-                    TextButton(onPressed: widget.onOpen, child: const Text('Open workspace')),
+                    GlassChip(onTap: widget.onOpen, child: const Text('Open workspace')),
                   ],
                 ),
               ],
@@ -290,10 +305,10 @@ class _PreviewIslandState extends State<PreviewIsland> {
             Text('${timer['phase'] == 'work' ? 'Focus' : 'Break'} ${clockText(timerRemaining(timer, widget.now.millisecondsSinceEpoch))}',
                 style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
             const SizedBox(width: 8),
-            IconButton(
+            GlassChip.icon(
               tooltip: running ? 'Pause focus' : 'Start focus',
-              onPressed: widget.onFocusToggle,
-              icon: Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              onTap: widget.onFocusToggle,
+              child: Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded),
             ),
           ],
         ),
@@ -338,7 +353,7 @@ class _PreviewIslandState extends State<PreviewIsland> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             IconButton(tooltip: 'Previous', onPressed: () => widget.system.mediaCommand('previous'), icon: const Icon(Icons.skip_previous_rounded)),
-            IconButton.filled(tooltip: media.playing ? 'Pause' : 'Play', onPressed: () => widget.system.mediaCommand('toggle'), icon: Icon(media.playing ? Icons.pause_rounded : Icons.play_arrow_rounded)),
+            GlassChip.icon(tooltip: media.playing ? 'Pause' : 'Play', onTap: () => widget.system.mediaCommand('toggle'), child: Icon(media.playing ? Icons.pause_rounded : Icons.play_arrow_rounded)),
             IconButton(tooltip: 'Next', onPressed: () => widget.system.mediaCommand('next'), icon: const Icon(Icons.skip_next_rounded)),
           ],
         ),
@@ -402,10 +417,13 @@ class _PreviewIslandState extends State<PreviewIsland> {
           ),
         ],
       ),
-      SwitchListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Night Light'),
+      const SizedBox(height: 6),
+      Row(children: [
+        const Icon(Icons.nightlight_round, size: 18),
+        const SizedBox(width: 12),
+        const Expanded(child: Text('Night Light')),
+        ClaySwitch(
+        label: 'Night Light',
         value: night ?? false,
         onChanged: night == null
             ? null
@@ -418,6 +436,8 @@ class _PreviewIslandState extends State<PreviewIsland> {
                 }
               },
       ),
+      ]),
+      const SizedBox(height: 8),
       if (widget.battery != null)
         Text('Battery ${widget.battery!.level}%${widget.battery!.charging ? ' · charging' : widget.battery!.onAC ? ' · plugged in' : ''}', style: const TextStyle(color: clayMuted)),
     ],
@@ -452,28 +472,49 @@ class _QuickCaptureState extends State<QuickCapture> {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: deskBackground,
+    type: MaterialType.transparency,
     child: Padding(
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            widget.kind == 'note' ? 'New note' : widget.kind == 'task' ? 'New task' : 'Quick capture',
-            style: const TextStyle(fontWeight: FontWeight.w600),
+          Row(
+            children: [
+              Clay(
+                tone: widget.kind == 'task' ? ClayTone.action : ClayTone.selected,
+                radius: 9,
+                width: 26,
+                height: 26,
+                child: Icon(widget.kind == 'task' ? Icons.check_rounded : widget.kind == 'note' ? Icons.sticky_note_2_rounded : Icons.bolt_rounded, size: 15, color: widget.kind == 'task' ? clayMintInk : clayInk),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                widget.kind == 'note' ? 'New note' : widget.kind == 'task' ? 'New task' : 'Quick capture',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           CallbackShortcuts(
             bindings: {const SingleActivator(LogicalKeyboardKey.escape): widget.onCancel},
-            child: TextField(
+            child: Clay(
+              tone: ClayTone.well,
+              radius: 14,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: TextField(
               controller: input,
               focusNode: focus,
               maxLength: 2000,
               decoration: InputDecoration(
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
                 counterText: '',
                 hintText: widget.kind == 'auto' ? 'A note title, or "task Call Ahmad tomorrow"' : widget.kind == 'task' ? 'Task (add "today" or "tomorrow")' : 'Note title',
               ),
               onSubmitted: (text) => text.trim().isEmpty ? null : widget.onSave(text),
+            ),
             ),
           ),
           const SizedBox(height: 6),
@@ -509,121 +550,233 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Map<String, dynamic> get s => widget.store.settings;
 
-  Widget minutes(String key, String label, int max) => Row(
+  Widget minutes(String key, String label, int max) {
+    final value = (s[key] as num).toInt();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w500))),
+          ClayButton(
+            tooltip: 'Shorter $label',
+            radius: 99,
+            width: 34,
+            height: 34,
+            padding: EdgeInsets.zero,
+            onTap: value <= 1 ? null : () => widget.store.setSetting(key, value - 1),
+            child: const Icon(Icons.remove_rounded, size: 16),
+          ),
+          SizedBox(
+            width: 74,
+            child: AnimatedSwitcher(
+              duration: Motion.of(Motion.fast),
+              transitionBuilder: (c, a) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .8, end: 1.0).animate(a), child: c)),
+              child: Text('$value min', key: ValueKey(value), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+            ),
+          ),
+          ClayButton(
+            tooltip: 'Longer $label',
+            radius: 99,
+            width: 34,
+            height: 34,
+            padding: EdgeInsets.zero,
+            onTap: value >= max ? null : () => widget.store.setSetting(key, value + 1),
+            child: const Icon(Icons.add_rounded, size: 16),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget toggle(String title, String? subtitle, bool value, ValueChanged<bool> onChanged) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
+              if (subtitle != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(subtitle, style: const TextStyle(color: clayFaint, fontSize: 12))),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        ClaySwitch(label: title, value: value, onChanged: onChanged),
+      ],
+    ),
+  );
+
+  Widget section(int index, IconData icon, String title, List<Widget> children) => Appear(
+    index: index,
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Clay(
+        radius: 22,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Clay(tone: ClayTone.selected, radius: 10, width: 30, height: 30, child: Icon(icon, size: 16, color: clayInk)),
+                const SizedBox(width: 10),
+                Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ...children,
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget fieldRow(TextEditingController controller, String hint, int max, String action, VoidCallback onTap) => Row(
     children: [
-      Expanded(child: Text(label)),
-      IconButton(onPressed: (s[key] as num) <= 1 ? null : () => widget.store.setSetting(key, (s[key] as num).toInt() - 1), icon: const Icon(Icons.remove)),
-      SizedBox(width: 56, child: Text('${s[key]} min', textAlign: TextAlign.center)),
-      IconButton(onPressed: (s[key] as num) >= max ? null : () => widget.store.setSetting(key, (s[key] as num).toInt() + 1), icon: const Icon(Icons.add)),
+      Expanded(
+        child: Clay(
+          tone: ClayTone.well,
+          radius: 14,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: TextField(
+            controller: controller,
+            maxLength: max,
+            decoration: InputDecoration(counterText: '', hintText: hint, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false),
+          ),
+        ),
+      ),
+      const SizedBox(width: 10),
+      ClayButton(tone: ClayTone.action, onTap: onTap, child: Text(action)),
     ],
   );
 
   @override
   Widget build(BuildContext context) {
     final desktop = Platform.isWindows;
-    return ListView(
-      children: [
-        const Text('Settings', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 16),
-        if (desktop) ...[
-          SwitchListTile(
-            title: const Text('Always on top'),
-            subtitle: const Text('Keep the island above other windows.'),
-            value: s['alwaysOnTop'] == true,
-            onChanged: (v) {
-              widget.store.setSetting('alwaysOnTop', v);
-              widget.onPlacementChanged();
-            },
-          ),
-          SwitchListTile(
-            title: const Text('Launch at startup'),
-            subtitle: const Text('Open Island Desk when you sign in to Windows.'),
-            value: s['launchAtStartup'] == true,
-            onChanged: (v) async {
-              try {
-                await Desktop.startup(v);
-                widget.store.setSetting('launchAtStartup', v);
-              } on PlatformException catch (e) {
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Could not change startup apps.')));
-              }
-            },
-          ),
-          ListTile(
-            title: const Text('Distance from the top edge'),
-            subtitle: Slider(
-              value: ((s['offsetY'] as num?) ?? 5).toDouble().clamp(0, 200),
-              max: 200,
-              divisions: 40,
-              label: '${s['offsetY']} px',
-              onChanged: (v) => widget.store.setSetting('offsetY', v.round()),
-              onChangeEnd: (_) => widget.onPlacementChanged(),
-            ),
-          ),
-          ListTile(
-            title: const Text('Open or close the island from any app'),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+    var i = 0;
+    return LayoutBuilder(
+      builder: (context, size) {
+        final wide = size.maxWidth >= 860;
+        final island = desktop
+            ? section(i++, Icons.space_dashboard_rounded, 'Island', [
+                toggle('Always on top', 'Keep the island above other windows.', s['alwaysOnTop'] == true, (v) {
+                  widget.store.setSetting('alwaysOnTop', v);
+                  widget.onPlacementChanged();
+                }),
+                toggle('Launch at startup', 'Open Island Desk when you sign in to Windows.', s['launchAtStartup'] == true, (v) async {
+                  try {
+                    await Desktop.startup(v);
+                    widget.store.setSetting('launchAtStartup', v);
+                  } on PlatformException catch (e) {
+                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'Could not change startup apps.')));
+                  }
+                }),
+                const SizedBox(height: 6),
                 Row(
                   children: [
-                    Expanded(child: TextField(controller: shortcut, maxLength: 100, decoration: const InputDecoration(counterText: '', hintText: 'Ctrl+Shift+Space'))),
-                    TextButton(
-                      onPressed: () async {
-                        final problem = await widget.applyShortcut(shortcut.text.trim());
-                        setState(() => shortcutMessage = problem ?? 'Your new shortcut is ready.');
-                      },
-                      child: const Text('Apply'),
-                    ),
+                    const Expanded(child: Text('Distance from the top edge', style: TextStyle(fontWeight: FontWeight.w500))),
+                    Text('${s['offsetY'] ?? 5} px', style: const TextStyle(color: clayFaint, fontSize: 12)),
                   ],
                 ),
-                if (shortcutMessage.isNotEmpty) Text(shortcutMessage),
-                const Text('Quick capture: Ctrl+Alt+Space · new note: Ctrl+Alt+N · new task: Ctrl+Alt+T', style: TextStyle(color: clayMuted, fontSize: 12)),
-              ],
-            ),
-          ),
-        ],
-        SwitchListTile(
-          title: const Text('Reminder and timer notifications'),
-          subtitle: const Text('Focus Assist / Do Not Disturb can still silence them.'),
-          value: s['notifications'] == true,
-          onChanged: (v) => widget.store.setSetting('notifications', v),
-        ),
-        SwitchListTile(
-          title: const Text('Sound when a focus session ends'),
-          value: s['sound'] == true,
-          onChanged: (v) => widget.store.setSetting('sound', v),
-        ),
-        const Divider(),
-        minutes('workMinutes', 'Focus session', 180),
-        minutes('breakMinutes', 'Short break', 60),
-        minutes('longBreakMinutes', 'Long break', 120),
-        const Divider(),
-        if (desktop)
-          ListTile(
-            title: const Text('Weather city'),
-            subtitle: Row(
-              children: [
-                Expanded(child: TextField(controller: city, maxLength: 80, decoration: const InputDecoration(counterText: '', hintText: 'Leave empty to guess from your time zone'))),
-                TextButton(
-                  onPressed: () {
-                    widget.store.setSetting('weatherCity', city.text.trim());
-                    widget.onWeatherChanged();
-                  },
-                  child: const Text('Save'),
+                Slider(
+                  value: ((s['offsetY'] as num?) ?? 5).toDouble().clamp(0, 200),
+                  max: 200,
+                  divisions: 40,
+                  label: '${s['offsetY']} px',
+                  onChanged: (v) => widget.store.setSetting('offsetY', v.round()),
+                  onChangeEnd: (_) => widget.onPlacementChanged(),
                 ),
-              ],
-            ),
+              ])
+            : null;
+        final keys = desktop
+            ? section(i++, Icons.keyboard_rounded, 'Shortcuts', [
+                const Text('Open or close the island from any app', style: TextStyle(fontWeight: FontWeight.w500)),
+                const SizedBox(height: 10),
+                fieldRow(shortcut, 'Ctrl+Shift+Space', 100, 'Apply', () async {
+                  final problem = await widget.applyShortcut(shortcut.text.trim());
+                  setState(() => shortcutMessage = problem ?? 'Your new shortcut is ready.');
+                }),
+                AnimatedSize(
+                  duration: Motion.of(Motion.base),
+                  curve: Motion.easeOut,
+                  child: shortcutMessage.isEmpty ? const SizedBox(width: double.infinity) : Padding(padding: const EdgeInsets.only(top: 8), child: Text(shortcutMessage, style: const TextStyle(color: clayMint, fontSize: 12))),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (k, label) in [('Ctrl+Alt+Space', 'Quick capture'), ('Ctrl+Alt+N', 'New note'), ('Ctrl+Alt+T', 'New task')])
+                      Clay(
+                        tone: ClayTone.well,
+                        radius: 99,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        child: Text.rich(TextSpan(children: [
+                          TextSpan(text: '$k  ', style: const TextStyle(color: clayLilac, fontWeight: FontWeight.w600)),
+                          TextSpan(text: label, style: const TextStyle(color: clayFaint)),
+                        ]), style: const TextStyle(fontSize: 11)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+              ])
+            : null;
+        final alerts = section(i++, Icons.notifications_rounded, 'Alerts and motion', [
+          toggle('Reminder and timer notifications', 'Focus Assist / Do Not Disturb can still silence them.', s['notifications'] == true, (v) => widget.store.setSetting('notifications', v)),
+          toggle('Sound when a focus session ends', null, s['sound'] == true, (v) => widget.store.setSetting('sound', v)),
+          toggle('Reduce motion', 'Turn off slides, springs and fades.', s['reducedMotion'] == true, (v) => widget.store.setSetting('reducedMotion', v)),
+        ]);
+        final focus = section(i++, Icons.timer_rounded, 'Focus lengths', [
+          minutes('workMinutes', 'Focus session', 180),
+          minutes('breakMinutes', 'Short break', 60),
+          minutes('longBreakMinutes', 'Long break', 120),
+        ]);
+        final weather = desktop
+            ? section(i++, Icons.wb_sunny_rounded, 'Weather', [
+                const Text('City', style: TextStyle(fontWeight: FontWeight.w500)),
+                const SizedBox(height: 10),
+                fieldRow(city, 'Leave empty to guess from your time zone', 80, 'Save', () {
+                  widget.store.setSetting('weatherCity', city.text.trim());
+                  widget.onWeatherChanged();
+                }),
+                const SizedBox(height: 6),
+              ])
+            : null;
+        final data = desktop && widget.store.file != null
+            ? section(i++, Icons.folder_rounded, 'Your data', [
+                SelectableText(widget.store.file!.path, style: const TextStyle(fontSize: 12, color: clayMuted)),
+                const SizedBox(height: 4),
+                const Text('A copy of the previous save is kept next to it (.previous).', style: TextStyle(fontSize: 12, color: clayFaint)),
+                const SizedBox(height: 10),
+                ClayButton(onTap: () => Process.start('explorer.exe', [widget.store.file!.parent.path]), child: const Text('Open folder')),
+                const SizedBox(height: 6),
+              ])
+            : null;
+        final left = [?island, ?keys, ?data];
+        final right = [alerts, focus, ?weather];
+        return SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Settings', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              const Text('Make the island yours.', style: TextStyle(color: clayMuted)),
+              const SizedBox(height: 18),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Column(children: left.isEmpty ? right : left)),
+                    if (left.isNotEmpty) ...[const SizedBox(width: 16), Expanded(child: Column(children: right))],
+                  ],
+                )
+              else
+                ...[...left, ...right],
+            ],
           ),
-        if (desktop && widget.store.file != null)
-          ListTile(
-            title: const Text('Your data'),
-            subtitle: Text('${widget.store.file!.path}\nA copy of the previous save is kept next to it (.previous).'),
-            trailing: TextButton(
-              onPressed: () => Process.start('explorer.exe', [widget.store.file!.parent.path]),
-              child: const Text('Open folder'),
-            ),
-          ),
-      ],
+        );
+      },
     );
   }
 }
