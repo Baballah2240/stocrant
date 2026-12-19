@@ -46,7 +46,7 @@ class FlutterWindow : public Win32Window {
   // Sticky notes: plain native windows, one per note placed on the desktop.
   std::map<std::string, HWND> stickies_;
   void OpenSticky(const std::string& id, const std::wstring& title, const std::wstring& body,
-                  int x, int y, int width, int height);
+                  int x, int y, int width, int height, const std::string& color, bool on_top);
   void CloseSticky(const std::string& id, bool animate = true);
   static LRESULT CALLBACK StickyProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
   void AddTray();

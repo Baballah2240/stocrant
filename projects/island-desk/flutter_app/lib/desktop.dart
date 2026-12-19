@@ -78,6 +78,8 @@ class Desktop {
       'y': (b['y'] as num).round(),
       'width': (b['width'] as num).round(),
       'height': (b['height'] as num).round(),
+      'color': '${b['color'] ?? 'lilac'}',
+      'onTop': b['onTop'] != false,
     });
   }
 

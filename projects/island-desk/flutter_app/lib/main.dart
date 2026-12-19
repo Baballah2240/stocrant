@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.18.0';
+const appVersion = '0.19.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -146,7 +146,8 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     }
     for (final note in notes.values) {
       if (note['sticky'] is! Map) continue;
-      final signature = '${note['title']}\u0000${note['body']}';
+      final sticky = note['sticky'] as Map;
+      final signature = '${note['title']}\u0000${note['body']}\u0000${sticky['color']}\u0000${sticky['onTop']}';
       if (openStickies[note['id']] == signature) continue;
       openStickies['${note['id']}'] = signature;
       unawaited(Desktop.stickyOpen(note));
@@ -173,15 +174,29 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     switch (event.type) {
       case 'sticky-text':
         final text = '${event.data['text'] ?? ''}';
-        final title = openStickies[id]?.split('\u0000').first ?? '';
-        openStickies[id] = '$title\u0000$text'; // already on screen; don't send it back
+        final parts = [...(openStickies[id] ?? '').split('\u0000'), '', '', '', ''].take(4).toList();
+        parts[1] = text;
+        openStickies[id] = parts.join('\u0000'); // already on screen; don't send it back
         updateNote(id, (n) => {...n, 'body': text.length > 200000 ? text.substring(0, 200000) : text, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, soon: true);
       case 'sticky-bounds':
         int n(String k, int min, int max) => ((event.data[k] as num?) ?? min).round().clamp(min, max);
         updateNote(id, (note) => {
           ...note,
-          'sticky': {'x': n('x', -20000, 20000), 'y': n('y', -20000, 20000), 'width': n('width', 160, 2000), 'height': n('height', 120, 2000)},
+          'sticky': {
+            ...?(note['sticky'] as Map?)?.cast<String, dynamic>(),
+            'x': n('x', -20000, 20000), 'y': n('y', -20000, 20000), 'width': n('width', 160, 2000), 'height': n('height', 120, 2000),
+          },
         });
+      case 'sticky-style':
+        // Colour or pin changed on the note itself; it already shows it, so just remember it.
+        const colors = ['lilac', 'mint', 'peach', 'sky', 'lemon'];
+        final color = colors.contains(event.data['color']) ? '${event.data['color']}' : 'lilac';
+        final onTop = event.data['onTop'] != false;
+        updateNote(id, (note) => note['sticky'] is! Map ? note : {...note, 'sticky': {...(note['sticky'] as Map).cast<String, dynamic>(), 'color': color, 'onTop': onTop}});
+        final parts = [...(openStickies[id] ?? '').split('\u0000'), '', '', '', ''].take(4).toList();
+        parts[2] = color;
+        parts[3] = '$onTop';
+        openStickies[id] = parts.join('\u0000');
       case 'sticky-close':
         updateNote(id, (note) => {...note, 'sticky': null});
     }
