@@ -20,6 +20,7 @@ namespace Gdiplus { using std::max; using std::min; }
 
 #include "flutter/generated_plugin_registrant.h"
 #include "resource.h"
+#include "tray_menu.h"
 
 namespace {
 // Default speakers' master volume, straight through Core Audio: instant, and mute is real mute.
@@ -512,6 +513,20 @@ void FlutterWindow::AddTray() {
 }
 
 void FlutterWindow::ShowTrayMenu() {
+  BOOL reader = FALSE;
+  SystemParametersInfo(SPI_GETSCREENREADER, 0, &reader, 0);
+  if (!reader) {
+    ShowIslandMenu(GetHandle(),
+                   {{kOpen, L"\uE8A7", L"Open Island Desk"},
+                    {kCapture, L"\uE945", L"Quick capture", L"Ctrl+Alt+Space"},
+                    {kFocus, focus_running_ ? L"\uE769" : L"\uE768", focus_running_ ? L"Pause focus timer" : L"Start focus timer"},
+                    {kTop, L"\uE718", L"Always on top", L"", topmost_},
+                    {},
+                    {kQuit, L"\uE7E8", L"Quit"}},
+                   [this](int id) { Send("tray", id); });
+    return;
+  }
+  // Screen readers read the standard Windows menu, so keep it for them.
   HMENU menu = CreatePopupMenu();
   AppendMenu(menu, MF_STRING, kOpen, L"Open Island Desk");
   AppendMenu(menu, MF_STRING, kCapture, L"Quick capture\tCtrl+Alt+Space");

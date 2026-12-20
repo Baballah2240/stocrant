@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.25.0';
+const appVersion = '0.26.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -130,7 +130,16 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     }
   }
 
+  /// Keeps "Start/Pause focus timer" in the tray menu right, without waiting for the next tick.
+  void syncFocusState() {
+    final running = (store.data['timer'] as Map)['running'] == true;
+    if (!desktop || running == lastFocusRunning) return;
+    lastFocusRunning = running;
+    unawaited(Desktop.focusState(running));
+  }
+
   void changed() {
+    syncFocusState();
     if (mounted) setState(() {});
     if (desktop) syncStickies();
   }
@@ -238,11 +247,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
       dirty = true;
     }
     if (dirty) store.changed();
-    final running = timer['running'] == true;
-    if (desktop && running != lastFocusRunning) {
-      lastFocusRunning = running;
-      unawaited(Desktop.focusState(running));
-    }
+    syncFocusState();
     setState(() {});
   }
 

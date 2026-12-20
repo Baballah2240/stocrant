@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.26.0
+
+- The tray menu matches the island: navy-to-teal with the purple-green edge, icons, and a green highlight. Arrow keys, Enter and Esc work as before, and the standard Windows menu is still used when a screen reader is running.
+
 ## 0.25.0
 
 - Much smoother hover: the island now grows and shrinks inside a fixed see-through window, drawn on every screen refresh by one spring, instead of resizing the window. It can reverse midway without a jump.
