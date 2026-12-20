@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.0
+
+- Sticky notes match the island: navy notes with light text, a tinted title bar, round dark buttons and a coloured window edge. The five colours stay as accents, and saved notes keep their colour.
+
 ## 0.23.0
 
 - The workspace and quick capture match the hover card: navy-to-teal background, purple-green window edge, dark round buttons, and green for actions and selections.

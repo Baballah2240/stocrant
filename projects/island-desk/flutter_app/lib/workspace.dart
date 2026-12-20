@@ -1139,10 +1139,13 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
               onTap: () => act('toggle'),
               child: AnimatedSwitcher(
                 duration: Motion.of(Motion.fast),
-                child: Row(
+                child: FittedBox(
                   key: ValueKey(running),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded), const SizedBox(width: 8), Text(running ? 'Pause session' : 'Start session')],
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded), const SizedBox(width: 8), Text(running ? 'Pause session' : 'Start session')],
+                  ),
                 ),
               ),
             ),
@@ -1168,7 +1171,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
                 child: AnimatedSwitcher(
                   duration: Motion.of(Motion.fast),
                   transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
-                  child: Text('$value $unit', key: ValueKey(value), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  child: FittedBox(key: ValueKey(value), fit: BoxFit.scaleDown, child: Text('$value $unit', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
                 ),
               ),
             ),

@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.23.0';
+const appVersion = '0.24.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -579,7 +579,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
                       ],
                     ),
                   ),
-                  // Tabs: a recessed clay tray; the lilac selection glides to the chosen tab.
+                  // Tabs: a recessed clay tray; the green selection glides to the chosen tab.
                   Clay(
                     tone: ClayTone.well,
                     radius: 99,

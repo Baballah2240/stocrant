@@ -9,6 +9,13 @@
 #include <endpointvolume.h>
 #include <shellapi.h>
 #include <windowsx.h>
+#include <objidl.h>
+// GDI+ expects min/max in its own namespace, and its headers trip warnings-as-errors.
+namespace Gdiplus { using std::max; using std::min; }
+#pragma warning(push)
+#pragma warning(disable : 4458)
+#include <gdiplus.h>
+#pragma warning(pop)
 #include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -79,16 +86,18 @@ std::wstring FromCrlf(const std::wstring& text) {
   for (wchar_t c : text) if (c != L'\r') out += c;
   return out;
 }
-constexpr int kStickyBar = 30, kStickyEdit = 100;
-// Pastel clay papers with dark ink, like the app's selected/action/peach tones.
-struct StickyPalette { const char* name; COLORREF bar_top, bar_bottom, paper, ink, soft; };
+constexpr int kStickyBar = 34, kStickyEdit = 100;
+// Navy notes like the hover card: the title bar runs from navy into the note's accent, which also
+// colours the window edge, the dot and the pin. Names are stored in the workspace file.
+struct StickyPalette { const char* name; COLORREF accent, bar_left, bar_right, paper; };
 constexpr StickyPalette kStickyPalettes[] = {
-    {"lilac", RGB(216, 196, 255), RGB(186, 160, 236), RGB(246, 240, 255), RGB(42, 28, 61), RGB(150, 120, 200)},
-    {"mint", RGB(212, 255, 233), RGB(164, 218, 195), RGB(238, 251, 244), RGB(22, 55, 44), RGB(90, 160, 130)},
-    {"peach", RGB(255, 226, 210), RGB(232, 173, 155), RGB(255, 245, 239), RGB(74, 36, 24), RGB(200, 120, 95)},
-    {"sky", RGB(210, 233, 255), RGB(157, 195, 234), RGB(240, 247, 255), RGB(23, 48, 74), RGB(95, 140, 190)},
-    {"lemon", RGB(255, 243, 196), RGB(234, 210, 126), RGB(255, 252, 235), RGB(63, 53, 16), RGB(175, 150, 60)},
+    {"lilac", RGB(189, 179, 255), RGB(24, 28, 56), RGB(62, 53, 120), RGB(22, 25, 49)},
+    {"mint", RGB(134, 239, 172), RGB(20, 28, 52), RGB(36, 84, 70), RGB(18, 31, 43)},
+    {"peach", RGB(255, 181, 149), RGB(29, 27, 52), RGB(100, 58, 56), RGB(34, 28, 45)},
+    {"sky", RGB(124, 196, 255), RGB(20, 28, 56), RGB(30, 76, 120), RGB(18, 31, 54)},
+    {"lemon", RGB(245, 217, 122), RGB(27, 29, 50), RGB(92, 79, 38), RGB(33, 32, 41)},
 };
+constexpr COLORREF kStickyInk = RGB(245, 247, 255), kStickyButton = RGB(32, 34, 44);
 constexpr int kStickyPaletteCount = 5;
 int PaletteIndex(const std::string& name) {
   for (int i = 0; i < kStickyPaletteCount; i++) if (name == kStickyPalettes[i].name) return i;
@@ -119,17 +128,11 @@ void StartStickyAnim(HWND hwnd, Sticky* sticky, StickyAnim anim, int to_alpha) {
   sticky->to_alpha = to_alpha;
   SetTimer(hwnd, kStickyTimer, 10, nullptr);
 }
-void Gradient(HDC dc, RECT rect, COLORREF top, COLORREF bottom) {
-  const int h = std::max(1, static_cast<int>(rect.bottom - rect.top));
-  for (int y = 0; y < h; y++) {
-    const double t = static_cast<double>(y) / h;
-    auto mix = [t](int a, int b) { return static_cast<BYTE>(a + (b - a) * t); };
-    HBRUSH brush = CreateSolidBrush(RGB(mix(GetRValue(top), GetRValue(bottom)), mix(GetGValue(top), GetGValue(bottom)),
-                                        mix(GetBValue(top), GetBValue(bottom))));
-    RECT line{rect.left, rect.top + y, rect.right, rect.top + y + 1};
-    FillRect(dc, &line, brush);
-    DeleteObject(brush);
-  }
+Gdiplus::Color Plus(COLORREF c, BYTE alpha = 255) { return {alpha, GetRValue(c), GetGValue(c), GetBValue(c)}; }
+void StickyBorder(HWND hwnd, int palette) {
+  // Windows 11 draws the edge, so it follows the rounded corners; Windows 10 ignores this.
+  const COLORREF accent = kStickyPalettes[palette].accent;
+  DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */, &accent, sizeof(accent));
 }
 HFONT StickyFont(bool bold) {
   static HFONT regular = nullptr, heavy = nullptr;
@@ -183,6 +186,7 @@ void FlutterWindow::OpenSticky(const std::string& id, const std::wstring& title,
     sticky->title = title.empty() ? L"Sticky note" : title;
     if (sticky->palette != PaletteIndex(color) || sticky->on_top != on_top) {
       sticky->palette = PaletteIndex(color);
+      StickyBorder(found->second, sticky->palette);
       sticky->on_top = on_top;
       SetWindowPos(found->second, on_top ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
       InvalidateRect(sticky->edit, nullptr, TRUE);
@@ -208,6 +212,9 @@ void FlutterWindow::OpenSticky(const std::string& id, const std::wstring& title,
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hIcon = LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(IDI_APP_ICON));
     RegisterClass(&wc);
+    Gdiplus::GdiplusStartupInput startup;
+    static ULONG_PTR token;  // kept for the life of the app
+    Gdiplus::GdiplusStartup(&token, &startup, nullptr);
     registered = true;
   }
   RECT rect{Px(x), Px(y), Px(x + width), Px(y + height)};
@@ -229,6 +236,7 @@ void FlutterWindow::OpenSticky(const std::string& id, const std::wstring& title,
   if (!hwnd) { delete sticky; return; }
   const DWORD round = 2;
   DwmSetWindowAttribute(hwnd, 33, &round, sizeof(round));
+  StickyBorder(hwnd, sticky->palette);
   sticky->updating = true;
   SetWindowText(sticky->edit, text.c_str());
   sticky->updating = false;
@@ -273,9 +281,12 @@ LRESULT CALLBACK FlutterWindow::StickyProc(HWND hwnd, UINT message, WPARAM wpara
   GetClientRect(hwnd, &client);
   const int bar = Px(kStickyBar);
   // Title-bar buttons, right to left: close, pin (stay on top), colour.
-  const RECT buttons[3] = {{client.right - bar, 0, client.right, bar},
-                           {client.right - 2 * bar, 0, client.right - bar, bar},
-                           {client.right - 3 * bar, 0, client.right - 2 * bar, bar}};
+  const int cell = Px(28), edge_gap = Px(5);
+  const auto button = [&](int i) {
+    const LONG right = client.right - edge_gap - i * cell;
+    return RECT{right - cell, 0, right, bar};
+  };
+  const RECT buttons[3] = {button(0), button(1), button(2)};
   const auto button_at = [&](POINT point) {
     for (int i = 0; i < 3; i++) if (PtInRect(&buttons[i], point)) return i;
     return -1;
@@ -382,8 +393,9 @@ LRESULT CALLBACK FlutterWindow::StickyProc(HWND hwnd, UINT message, WPARAM wpara
           InvalidateRect(hwnd, nullptr, FALSE);
           send_style();
           break;
-        case 2:  // next paper colour
+        case 2:  // next accent colour
           sticky->palette = (sticky->palette + 1) % kStickyPaletteCount;
+          StickyBorder(hwnd, sticky->palette);
           InvalidateRect(hwnd, nullptr, FALSE);
           InvalidateRect(sticky->edit, nullptr, TRUE);
           send_style();
@@ -403,51 +415,44 @@ LRESULT CALLBACK FlutterWindow::StickyProc(HWND hwnd, UINT message, WPARAM wpara
       HBRUSH body = CreateSolidBrush(colors.paper);
       FillRect(dc, &client, body);
       DeleteObject(body);
-      Gradient(dc, RECT{0, 0, client.right, bar}, colors.bar_top, colors.bar_bottom);
-      // Clay lip: a light line on the bar's top edge and a soft shade under it.
-      HPEN lip = CreatePen(PS_SOLID, 1, RGB(255, 255, 255)), shade = CreatePen(PS_SOLID, 1, colors.soft);
-      HGDIOBJ old_pen = SelectObject(dc, lip);
-      MoveToEx(dc, 0, 0, nullptr); LineTo(dc, client.right, 0);
-      SelectObject(dc, shade);
-      MoveToEx(dc, 0, bar, nullptr); LineTo(dc, client.right, bar);
-      SelectObject(dc, old_pen);
-      DeleteObject(lip); DeleteObject(shade);
-      SetBkMode(dc, TRANSPARENT);
-      // Buttons: a soft round highlight on hover; the pin is filled while the note stays on top.
-      HGDIOBJ none = SelectObject(dc, GetStockObject(NULL_PEN));
-      for (int i = 0; i < 3; i++) {
-        const bool active = i == 1 && sticky->on_top;
-        if (sticky->hover == i || active) {
-          HBRUSH fill = CreateSolidBrush(sticky->hover == i ? RGB(255, 255, 255) : colors.bar_bottom);
-          HGDIOBJ old_brush = SelectObject(dc, fill);
-          const int inset = Px(4);
-          RoundRect(dc, buttons[i].left + inset, buttons[i].top + inset, buttons[i].right - inset, buttons[i].bottom - inset, Px(9), Px(9));
-          SelectObject(dc, old_brush);
-          DeleteObject(fill);
-        }
-      }
-      // The colour button shows the next paper colour as a small dot.
       {
-        const StickyPalette& next = kStickyPalettes[(sticky->palette + 1) % kStickyPaletteCount];
-        HBRUSH dot = CreateSolidBrush(next.bar_bottom);
-        HPEN ring = CreatePen(PS_SOLID, 1, colors.ink);
-        HGDIOBJ old_brush = SelectObject(dc, dot);
-        SelectObject(dc, ring);
-        const int cx = (buttons[2].left + buttons[2].right) / 2, cy = bar / 2, r = Px(5);
-        Ellipse(dc, cx - r, cy - r, cx + r + 1, cy + r + 1);
-        SelectObject(dc, old_brush);
-        SelectObject(dc, GetStockObject(NULL_PEN));
-        DeleteObject(dot);
-        DeleteObject(ring);
+        Gdiplus::Graphics g(dc);
+        Gdiplus::LinearGradientBrush strip(Gdiplus::Point(-1, 0), Gdiplus::Point(client.right + 1, 0),
+                                           Plus(colors.bar_left), Plus(colors.bar_right));
+        g.FillRectangle(&strip, 0, 0, static_cast<int>(client.right), bar);
+        Gdiplus::SolidBrush line(Plus(colors.accent, 70));
+        g.FillRectangle(&line, 0, bar - 1, static_cast<int>(client.right), 1);
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        // The accent dot before the title, like the hover card.
+        Gdiplus::SolidBrush accent(Plus(colors.accent));
+        g.FillEllipse(&accent, Px(12), (bar - Px(7)) / 2, Px(7), Px(7));
+        // Round dark buttons; the pin takes the accent while the note stays on top.
+        for (int i = 0; i < 3; i++) {
+          const bool active = i == 1 && sticky->on_top;
+          const int size = Px(24), x = (buttons[i].left + buttons[i].right - size) / 2, y = (bar - size) / 2;
+          Gdiplus::SolidBrush fill(Plus(sticky->hover == i ? RGB(62, 66, 84) : kStickyButton));
+          Gdiplus::Pen ring(active ? Plus(colors.accent, 190) : Gdiplus::Color(42, 255, 255, 255), 1);
+          g.FillEllipse(&fill, x, y, size, size);
+          if (active) {
+            Gdiplus::SolidBrush tint(Plus(colors.accent, 50));
+            g.FillEllipse(&tint, x, y, size, size);
+          }
+          g.DrawEllipse(&ring, x, y, size, size);
+        }
+        // The colour button shows the next accent.
+        Gdiplus::SolidBrush dot(Plus(kStickyPalettes[(sticky->palette + 1) % kStickyPaletteCount].accent));
+        const int size = Px(10);
+        g.FillEllipse(&dot, static_cast<int>(buttons[2].left + buttons[2].right - size) / 2, (bar - size) / 2, size, size);
       }
-      SelectObject(dc, none);
-      SetTextColor(dc, colors.ink);
+      SetBkMode(dc, TRANSPARENT);
       SelectObject(dc, StickyIcons());
       RECT pin = buttons[1], cross = buttons[0];
+      SetTextColor(dc, sticky->on_top ? colors.accent : kStickyInk);
       DrawText(dc, sticky->on_top ? L"\uE841" : L"\uE718", -1, &pin, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+      SetTextColor(dc, kStickyInk);
       DrawText(dc, L"\uE8BB", -1, &cross, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
       SelectObject(dc, StickyFont(true));
-      RECT title{Px(12), 0, buttons[2].left - Px(4), bar};
+      RECT title{Px(26), 0, buttons[2].left - Px(4), bar};
       DrawText(dc, sticky->title.c_str(), -1, &title, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
       BitBlt(window_dc, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
       SelectObject(dc, old);
@@ -460,7 +465,7 @@ LRESULT CALLBACK FlutterWindow::StickyProc(HWND hwnd, UINT message, WPARAM wpara
       if (sticky->paper_brush) DeleteObject(sticky->paper_brush);
       sticky->paper_brush = CreateSolidBrush(colors.paper);
       SetBkColor(reinterpret_cast<HDC>(wparam), colors.paper);
-      SetTextColor(reinterpret_cast<HDC>(wparam), colors.ink);
+      SetTextColor(reinterpret_cast<HDC>(wparam), kStickyInk);
       return reinterpret_cast<LRESULT>(sticky->paper_brush);
     }
     case WM_COMMAND:
