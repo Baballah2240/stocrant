@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.21.0';
+const appVersion = '0.22.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -371,7 +371,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     hoverTimer?.cancel();
     if (!inside && holding) return;  // dragging a slider in the card
     if (inside && mode == IslandMode.compact) {
-      hoverTimer = Timer(const Duration(milliseconds: 250), () => setMode(IslandMode.preview));
+      hoverTimer = Timer(const Duration(milliseconds: 120), () => setMode(IslandMode.preview));
     } else if (!inside && mode == IslandMode.preview) {
       hoverTimer = Timer(const Duration(milliseconds: 450), () => setMode(IslandMode.compact));
     }
@@ -394,12 +394,6 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     WidgetsBinding.instance.removeObserver(this);
     store.removeListener(changed);
     super.dispose();
-  }
-
-  String get focusLabel {
-    final timer = store.data['timer'] as Map<String, dynamic>;
-    if (timer['running'] != true) return '';
-    return '${clockText(timerRemaining(timer, DateTime.now().millisecondsSinceEpoch))} · ${timer['phase'] == 'work' ? 'focus' : 'break'}';
   }
 
   @override
@@ -426,20 +420,15 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
           child: KeyedSubtree(key: ValueKey(mode), child: switch (mode) {
           IslandMode.compact => CompactIsland(
             now: now,
-            weather: weather,
             battery: battery,
-            media: widget.system?.media ?? const MediaState(),
-            focus: focusLabel,
             onOpen: () => setMode(IslandMode.expanded),
-            onHover: hover,
           ),
           IslandMode.preview => PreviewIsland(
             now: now,
             store: store,
             system: widget.system!,
             weather: weather,
-            battery: battery,
-            onHover: hover,
+            onClose: () => setMode(IslandMode.compact),
             onHold: (v) {
               holding = v;
               if (!v && !pointerInside) hover(false);
@@ -471,7 +460,14 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
   bool get glass => desktop && (mode == IslandMode.compact || mode == IslandMode.preview);
 
   /// The glass stays put while the window morphs between pill and card; only the content fades.
-  Widget wrapGlass(Widget child) => glass ? LiquidGlass(radius: 28, child: child) : child;
+  Widget wrapGlass(Widget child) => glass
+      ? MouseRegion(
+          // One hover area for both sizes, so resizing never looks like the pointer left.
+          onEnter: (_) => hover(true),
+          onExit: (_) => hover(false),
+          child: LiquidGlass(radius: 28, open: mode == IslandMode.preview, child: child),
+        )
+      : child;
 
   /// While the window grows or shrinks, lay the content out at its final size and clip it,
   /// so nothing squashes mid-animation.
@@ -481,10 +477,10 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     return ClipRect(
       child: OverflowBox(
         alignment: compact ? Alignment.center : Alignment.topCenter,
-        minWidth: compact ? 300 : 420,
-        maxWidth: compact ? 300 : 420,
-        minHeight: compact ? 38 : 410,
-        maxHeight: compact ? 38 : 410,
+        minWidth: compact ? 240 : 540,
+        maxWidth: compact ? 240 : 540,
+        minHeight: compact ? 36 : 152,
+        maxHeight: compact ? 36 : 152,
         child: child,
       ),
     );

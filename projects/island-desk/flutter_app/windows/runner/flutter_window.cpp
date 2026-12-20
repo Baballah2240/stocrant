@@ -524,11 +524,6 @@ void FlutterWindow::ShowTrayMenu() {
 
 namespace {
 constexpr UINT_PTR kMorphTimer = 42;
-// A gentle overshoot, so the glass settles like a drop of liquid.
-double EaseOutBack(double t) {
-  const double c1 = 1.25, c3 = c1 + 1;
-  return 1 + c3 * std::pow(t - 1, 3) + c1 * std::pow(t - 1, 2);
-}
 }  // namespace
 
 void FlutterWindow::ApplyGlass(bool glass) {
@@ -545,7 +540,7 @@ void FlutterWindow::ApplyGlass(bool glass) {
 void FlutterWindow::ShapeWindow(int width, int height) {
   HWND hwnd = GetHandle();
   if (!glass_) { SetWindowRgn(hwnd, nullptr, TRUE); return; }
-  const int radius = glass_mode_ == "compact" ? height : MulDiv(56, GetDpiForWindow(hwnd), 96);
+  const int radius = (std::min)(height, MulDiv(56, GetDpiForWindow(hwnd), 96));
   SetWindowRgn(hwnd, CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius), TRUE);
 }
 
@@ -560,8 +555,8 @@ void FlutterWindow::Place(const std::string& mode, int offset_y) {
   const UINT dpi = GetDpiForWindow(hwnd);
   const auto scale = [dpi](int value) { return MulDiv(value, dpi, 96); };
   int width = 1000, height = 720;
-  if (mode == "compact") { width = 300; height = 38; }
-  else if (mode == "preview") { width = 420; height = 410; }
+  if (mode == "compact") { width = 240; height = 36; }
+  else if (mode == "preview") { width = 540; height = 152; }
   else if (mode == "capture") { width = 560; height = 150; }
   width = (std::min)(scale(width), static_cast<int>(area.right - area.left));
   height = (std::min)(scale(height), static_cast<int>(area.bottom - area.top));
@@ -592,8 +587,8 @@ void FlutterWindow::Place(const std::string& mode, int offset_y) {
 
 void FlutterWindow::MorphStep() {
   HWND hwnd = GetHandle();
-  const double t = (std::min)(1.0, (GetTickCount64() - morph_started_) / 340.0);
-  const double e = EaseOutBack(t);
+  const double t = (std::min)(1.0, (GetTickCount64() - morph_started_) / 380.0);
+  const double e = t * t * t * (t * (6 * t - 15) + 10);  // eases in and out, no bounce
   const auto mix = [e](LONG a, LONG b) { return static_cast<int>(a + (b - a) * e); };
   // Keep it centred and pinned to the top while the size changes.
   const int width = mix(morph_from_.right - morph_from_.left, morph_to_.right - morph_to_.left);

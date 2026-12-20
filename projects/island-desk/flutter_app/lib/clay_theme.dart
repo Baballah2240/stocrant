@@ -16,6 +16,10 @@ const clayDanger = Color(0xffffbcb5);
 const clayWell = Color(0xff302840);
 const clayEdge = Color(0x64a597bf);
 const clayFaint = Color(0xffb3a5c6); // quieter text
+// The floating island: black at rest, navy to teal with a purple-green rim when open.
+const islandGreen = Color(0xff86efac);
+const islandPurple = Color(0xff8b7cf6);
+const islandMuted = Color(0xffb6bccb);
 const clayFocus = Color(0xfff2d49f);
 
 // Names used by older code.
@@ -406,7 +410,8 @@ class ClayCard extends StatelessWidget {
 class LiquidGlass extends StatefulWidget {
   final Widget child;
   final double radius;
-  const LiquidGlass({super.key, required this.child, required this.radius});
+  final bool open;
+  const LiquidGlass({super.key, required this.child, required this.radius, this.open = false});
   @override
   State<LiquidGlass> createState() => _LiquidGlassState();
 }
@@ -429,13 +434,16 @@ class _LiquidGlassState extends State<LiquidGlass> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Tint: dark enough to read on any wallpaper, clear enough to see the blur.
-              DecoratedBox(
+              // Pure black pill; the open card fades to navy and teal.
+              AnimatedContainer(
+                duration: Motion.of(Motion.open),
+                curve: Motion.easeOut,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [const Color(0xff000000), const Color(0xff000000)],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: widget.open ? const [Color(0xff111528), Color(0xff1f294b), Color(0xff24483f)] : const [Colors.black, Colors.black, Colors.black],
+                    stops: const [0, .55, 1],
                   ),
                 ),
               ),
@@ -477,7 +485,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
                 ),
               ),
               // Bright rim: light on the top-left, a softer catch on the bottom-right.
-              IgnorePointer(child: CustomPaint(painter: _RimPainter(r))),
+              IgnorePointer(child: CustomPaint(painter: _RimPainter(r, widget.open))),
               Material(type: MaterialType.transparency, child: widget.child),
             ],
           ),
@@ -489,7 +497,8 @@ class _LiquidGlassState extends State<LiquidGlass> {
 
 class _RimPainter extends CustomPainter {
   final BorderRadius radius;
-  _RimPainter(this.radius);
+  final bool open;
+  _RimPainter(this.radius, this.open);
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
@@ -498,11 +507,13 @@ class _RimPainter extends CustomPainter {
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0x59ffffff), Color(0x14ffffff), Color(0x0affffff), Color(0x2effffff)],
+        ..strokeWidth = open ? 1.6 : 1
+        ..shader = LinearGradient(
+          begin: open ? Alignment.centerLeft : Alignment.topLeft,
+          end: open ? Alignment.centerRight : Alignment.bottomRight,
+          colors: open
+              ? const [islandPurple, Color(0xff6f9be8), Color(0xff6fd0b8), islandGreen]
+              : const [Color(0x59ffffff), Color(0x14ffffff), Color(0x0affffff), Color(0x2effffff)],
           stops: [0, .35, .65, 1],
         ).createShader(rect),
     );
@@ -518,7 +529,7 @@ class _RimPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RimPainter old) => old.radius != radius;
+  bool shouldRepaint(_RimPainter old) => old.radius != radius || old.open != open;
 }
 
 /// A clay toggle: a sunken track with a raised knob that springs across.
@@ -566,61 +577,5 @@ class ClaySwitch extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// A small glass button for the island: a clear pill with a bright rim that brightens on hover.
-class GlassChip extends StatefulWidget {
-  final Widget child;
-  final VoidCallback? onTap;
-  final String? tooltip;
-  final bool round;
-  const GlassChip({super.key, required this.child, this.onTap, this.tooltip}) : round = false;
-  const GlassChip.icon({super.key, required this.child, this.onTap, this.tooltip}) : round = true;
-  @override
-  State<GlassChip> createState() => _GlassChipState();
-}
-
-class _GlassChipState extends State<GlassChip> {
-  bool hover = false, down = false;
-  @override
-  Widget build(BuildContext context) {
-    Widget chip = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => hover = true),
-      onExit: (_) => setState(() => hover = false),
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => down = true),
-        onTapCancel: () => setState(() => down = false),
-        onTapUp: (_) => setState(() => down = false),
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: down ? .92 : hover ? 1.05 : 1,
-          duration: Motion.of(Motion.fast),
-          curve: Motion.spring,
-          child: AnimatedContainer(
-            duration: Motion.of(Motion.fast),
-            width: widget.round ? 38 : null,
-            height: widget.round ? 38 : null,
-            padding: widget.round ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(99),
-              color: Colors.white.withValues(alpha: hover ? .2 : .1),
-              border: Border.all(color: Colors.white.withValues(alpha: hover ? .5 : .28)),
-            ),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: DefaultTextStyle.merge(
-                style: const TextStyle(color: clayText, fontSize: 12, fontWeight: FontWeight.w600),
-                child: IconTheme.merge(data: const IconThemeData(color: clayText, size: 20), child: widget.child),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    if (widget.tooltip != null) chip = Tooltip(message: widget.tooltip!, child: chip);
-    return Semantics(button: true, label: widget.tooltip, child: chip);
   }
 }

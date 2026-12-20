@@ -75,7 +75,7 @@ class _MusicBarsState extends State<MusicBars> with SingleTickerProviderStateMix
             width: 3,
             height: 4 + 12 * ((motion.value + phase) % 1.0),
             margin: const EdgeInsets.symmetric(horizontal: 1),
-            decoration: BoxDecoration(color: clayMint, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(color: islandGreen, borderRadius: BorderRadius.circular(2)),
           ),
       ],
     ),
@@ -85,80 +85,81 @@ class _MusicBarsState extends State<MusicBars> with SingleTickerProviderStateMix
 /// The pill at the top of the screen.
 class CompactIsland extends StatelessWidget {
   final DateTime now;
-  final Weather? weather;
   final Battery? battery;
-  final MediaState media;
-  final String focus;
   final VoidCallback onOpen;
-  final ValueChanged<bool> onHover;
-  const CompactIsland({
-    super.key,
-    required this.now,
-    required this.weather,
-    required this.battery,
-    required this.media,
-    required this.focus,
-    required this.onOpen,
-    required this.onHover,
-  });
+  const CompactIsland({super.key, required this.now, required this.battery, required this.onOpen});
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    onEnter: (_) => onHover(true),
-    onExit: (_) => onHover(false),
-    child: Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            children: [
-              Text(timeLabel(now), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
-              if (weather != null) ...[
-                const SizedBox(width: 10),
-                Text('${weather!.icon} ${weather!.temp}°', style: const TextStyle(fontSize: 12, color: Color(0xffa9a3b8))),
-              ],
-              const SizedBox(width: 12),
-              Expanded(
-                child: focus.isNotEmpty
-                    ? Text(focus, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: clayMint, fontFeatures: [FontFeature.tabularFigures()]))
-                    : media.active
-                    ? Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          MusicBars(playing: media.playing),
-                          const SizedBox(width: 8),
-                          Flexible(child: Text(media.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xffa9a3b8)))),
-                        ],
-                      )
-                    : const SizedBox.shrink(),
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: Row(
+          mainAxisAlignment: battery == null ? MainAxisAlignment.center : MainAxisAlignment.start,
+          children: [
+            Text(timeLabel(now), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+            const SizedBox(width: 10),
+            Flexible(flex: battery == null ? 0 : 1, fit: battery == null ? FlexFit.loose : FlexFit.tight, child: Text(dateLabel(now), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: islandMuted))),
+            if (battery != null) ...[
+              const SizedBox(width: 8),
+              Text(
+                '${battery!.charging ? '⚡' : ''}${battery!.level}%',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: battery!.level <= 15 && !battery!.charging ? Colors.red.shade300 : islandGreen),
               ),
-              if (battery != null)
-                Text(
-                  '${battery!.charging ? '⚡' : ''}${battery!.level}%',
-                  style: TextStyle(fontSize: 12, color: battery!.level <= 15 && !battery!.charging ? Colors.red.shade300 : const Color(0xffa9a3b8)),
-                ),
             ],
-          ),
+          ],
         ),
       ),
     ),
   );
 }
 
-/// The hover card: today, music, hardware and quick controls.
-/// The hover card: everything at a glance on the first page — time and date, focus progress,
-/// the app you're working in, what's playing, your next tasks and quick controls. Music and
-/// hardware have their own pages (scroll or click the dots). Everything is clickable.
+/// A round dark button on the hover card; mint when it is the open page or switched on.
+class IslandButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final bool active;
+  final double size;
+  const IslandButton({super.key, required this.icon, required this.tooltip, required this.onTap, this.active = false, this.size = 30});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    waitDuration: const Duration(milliseconds: 600),
+    child: AnimatedContainer(
+      duration: Motion.of(Motion.fast),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: active ? islandGreen.withValues(alpha: .2) : const Color(0xff20222c),
+        border: Border.all(color: active ? islandGreen.withValues(alpha: .7) : Colors.white.withValues(alpha: .16)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          hoverColor: Colors.white.withValues(alpha: .12),
+          onTap: onTap,
+          child: Icon(icon, size: size * .56, color: active ? islandGreen : Colors.white),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The hover card: a wide, short panel. Round buttons along the top switch between music, today,
+/// focus, quick controls and hardware; the mouse wheel does the same.
 class PreviewIsland extends StatefulWidget {
   final DateTime now;
   final WorkspaceStore store;
   final WindowsSystem system;
   final Weather? weather;
-  final Battery? battery;
-  final ValueChanged<bool> onHover;
   final ValueChanged<bool> onHold;
+  final VoidCallback onClose;
   final VoidCallback onOpen;
   final ValueChanged<String> onOpenTab;
   final VoidCallback onFocusToggle;
@@ -169,9 +170,8 @@ class PreviewIsland extends StatefulWidget {
     required this.store,
     required this.system,
     required this.weather,
-    required this.battery,
-    required this.onHover,
     required this.onHold,
+    required this.onClose,
     required this.onOpen,
     required this.onOpenTab,
     required this.onFocusToggle,
@@ -182,7 +182,12 @@ class PreviewIsland extends StatefulWidget {
 }
 
 class _PreviewIslandState extends State<PreviewIsland> {
-  String page = 'today';
+  static const pages = ['music', 'today', 'focus', 'controls', 'hardware'];
+  late String page = widget.system.media.active
+      ? 'music'
+      : (widget.store.data['timer'] as Map)['running'] == true
+      ? 'focus'
+      : 'today';
   Stats? stats;
   int? brightness, volume;
   bool? night;
@@ -199,6 +204,31 @@ class _PreviewIslandState extends State<PreviewIsland> {
     widget.system.brightness().then((v) => mounted ? setState(() => brightness = v) : null);
     widget.system.nightLight().then((v) => mounted ? setState(() => night = v) : null);
     widget.system.volume().then((v) => mounted ? setState(() => volume = v) : null);
+  }
+
+  void fail(Object e) {
+    if (mounted) setState(() => error = '$e'.replaceFirst('Exception: ', ''));
+  }
+
+  Future<void> toggleNight() async {
+    final next = !night!;
+    try {
+      await widget.system.setNightLight(next);
+      if (mounted) setState(() => night = next);
+    } catch (e) {
+      if (mounted) open('controls'); // where errors are shown
+      fail(e);
+    }
+  }
+
+  void toggleMute() {
+    if (volume == null) return;
+    final mute = volume! > 0;
+    if (mute) mutedFrom = volume;
+    setState(() => volume = mute ? 0 : (mutedFrom ?? 40));
+    widget.system.volume(mute ? null : (mutedFrom ?? 40), mute).then((v) {
+      if (mounted && v != null) setState(() => volume = v);
+    });
   }
 
   @override
@@ -252,306 +282,299 @@ class _PreviewIslandState extends State<PreviewIsland> {
     return w;
   }
 
+
   @override
-  Widget build(BuildContext context) {
-    final media = widget.system.media;
-    final pages = ['today', if (media.active) 'music', 'hardware'];
-    if (!pages.contains(page)) page = 'today';
-    return MouseRegion(
-      onEnter: (_) => widget.onHover(true),
-      onExit: (_) => widget.onHover(false),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Listener(
-          // Keep the card open while a slider or button is held, even if the pointer slips outside.
-          onPointerDown: (_) => widget.onHold(true),
-          onPointerUp: (_) => widget.onHold(false),
-          onPointerCancel: (_) => widget.onHold(false),
-          // The mouse wheel switches pages, like the desktop island.
-          onPointerSignal: (event) {
-            if (event is PointerScrollEvent) {
-              final i = pages.indexOf(page) + (event.scrollDelta.dy > 0 ? 1 : -1);
-              if (i >= 0 && i < pages.length) open(pages[i]);
-            }
-          },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: tap(
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(timeLabel(widget.now), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
-                            const SizedBox(width: 10),
-                            Flexible(child: Text(fullDate(widget.now), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: clayMuted, fontSize: 12))),
-                          ],
-                        ),
-                        widget.onOpen,
-                        tooltip: 'Open workspace',
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    if (widget.weather != null)
-                      tap(
-                        Text('${widget.weather!.icon} ${widget.weather!.temp}°', style: const TextStyle(color: clayText, fontSize: 13)),
-                        () => widget.onOpenTab('Settings'),
-                        tooltip: '${widget.weather!.city} · change city in Settings',
-                      ),
-                    if (widget.battery != null)
-                      tap(
-                        Text('${widget.battery!.charging ? '⚡' : ''}${widget.battery!.level}%',
-                            style: TextStyle(fontSize: 13, color: widget.battery!.level <= 15 && !widget.battery!.charging ? Colors.red.shade300 : clayMuted)),
-                        () => open('hardware'),
-                        tooltip: widget.battery!.charging ? 'Charging' : widget.battery!.onAC ? 'Plugged in' : 'On battery',
-                      ),
-                  ],
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: Listener(
+      // Keep the card open while a slider or button is held, even if the pointer slips outside.
+      onPointerDown: (_) => widget.onHold(true),
+      onPointerUp: (_) => widget.onHold(false),
+      onPointerCancel: (_) => widget.onHold(false),
+      onPointerSignal: (event) {
+        if (event is PointerScrollEvent) {
+          final i = pages.indexOf(page) + (event.scrollDelta.dy > 0 ? 1 : -1);
+          if (i >= 0 && i < pages.length) open(pages[i]);
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 11, 18, 11),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            header(),
+            const SizedBox(height: 8),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: Motion.of(Motion.base),
+                switchInCurve: Motion.easeOut,
+                transitionBuilder: (c, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(position: Tween(begin: const Offset(0, .08), end: Offset.zero).animate(a), child: c),
                 ),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: Motion.of(Motion.base),
-                    switchInCurve: Motion.easeOut,
-                    transitionBuilder: (c, a) => FadeTransition(
-                      opacity: a,
-                      child: SlideTransition(position: Tween(begin: const Offset(0, .06), end: Offset.zero).animate(a), child: c),
-                    ),
-                    child: KeyedSubtree(
-                      key: ValueKey(page),
-                      child: switch (page) {
-                        'music' => music(media),
-                        'hardware' => hardware(),
-                        _ => today(media),
-                      },
-                    ),
-                  ),
+                child: KeyedSubtree(
+                  key: ValueKey(page),
+                  child: switch (page) {
+                    'music' => music(widget.system.media),
+                    'focus' => focus(),
+                    'controls' => controls(),
+                    'hardware' => hardware(),
+                    _ => today(),
+                  },
                 ),
-                if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 6), child: Text(error, style: TextStyle(color: Colors.red.shade300, fontSize: 11))),
-                Row(
-                  children: [
-                    const SizedBox(width: 4),
-                    for (final p in pages)
-                      Tooltip(
-                        message: p[0].toUpperCase() + p.substring(1),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => open(p),
-                          child: AnimatedContainer(
-                            duration: Motion.of(Motion.open),
-                            curve: Motion.spring,
-                            width: page == p ? 18 : 8,
-                            height: 8,
-                            margin: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(color: page == p ? clayMint : clayMuted.withValues(alpha: .4), borderRadius: BorderRadius.circular(4)),
-                          ),
-                        ),
-                      ),
-                    const Spacer(),
-                    GlassChip(onTap: widget.onOpen, child: const Text('Open workspace')),
-                  ],
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 
-  Widget today(MediaState media) {
-    final store = widget.store, today = localDate(widget.now);
-    final pending = visibleTasks(store.rows('tasks'), 'all', today).where((t) => t['done'] != true).take(3).toList();
-    final timer = store.data['timer'] as Map<String, dynamic>;
-    final running = timer['running'] == true;
-    final now = widget.now.millisecondsSinceEpoch;
-    final left = timerRemaining(timer, now), total = phaseMs('${timer['phase']}', store.settings);
-    final progress = total <= 0 ? 0.0 : (1 - left / total).clamp(0.0, 1.0);
-    final work = timer['phase'] == 'work';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget header() {
+    Widget go(String p, IconData icon, String tip) => IslandButton(icon: icon, tooltip: tip, active: page == p, onTap: () => open(p));
+    return Row(
       children: [
-        // Focus: always visible; glows mint while running, with live progress.
-        AnimatedContainer(
-          duration: Motion.of(Motion.base),
-          padding: const EdgeInsets.fromLTRB(8, 4, 4, 6),
-          decoration: BoxDecoration(
-            color: running ? clayMint.withValues(alpha: .12) : Colors.white.withValues(alpha: .05),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: running ? clayMint.withValues(alpha: .35) : Colors.white.withValues(alpha: .1)),
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: tap(
-                      Row(children: [
-                        Icon(work ? Icons.center_focus_strong_rounded : Icons.coffee_rounded, size: 16, color: running ? clayMint : clayMuted),
-                        const SizedBox(width: 8),
-                        Flexible(child: Text(running ? (work ? 'Focusing' : 'On a break') : (work ? 'Focus ready' : 'Break ready'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                        const SizedBox(width: 8),
-                        Text(clockText(left), style: TextStyle(fontSize: 13, color: running ? clayMint : clayMuted, fontFeatures: const [FontFeature.tabularFigures()])),
-                      ]),
-                      () => widget.onOpenTab('Focus'),
-                      tooltip: 'Open Focus',
-                    ),
-                  ),
-                  GlassChip.icon(tooltip: running ? 'Pause' : 'Start', onTap: widget.onFocusToggle, child: Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18)),
-                  const SizedBox(width: 6),
-                  GlassChip.icon(tooltip: 'Skip to ${work ? 'break' : 'focus'}', onTap: widget.onFocusSkip, child: const Icon(Icons.skip_next_rounded, size: 18)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: progress),
-                    duration: Motion.of(Motion.base),
-                    builder: (context, v, _) => LinearProgressIndicator(value: v, minHeight: 4, color: running ? clayMint : clayLilac, backgroundColor: Colors.white.withValues(alpha: .08)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 4),
-        // What's going on: the app you're working in and anything playing.
-        if (app != null)
-          tap(
-            Row(children: [
-              const Icon(Icons.window_rounded, size: 15, color: clayLilac),
-              const SizedBox(width: 8),
-              Flexible(child: Text('Working in ${app!.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-              if (app!.title.isNotEmpty && app!.title != app!.name) ...[
-                const SizedBox(width: 6),
-                Expanded(child: Text(app!.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: clayFaint))),
-              ] else
-                const Spacer(),
-            ]),
-            ForegroundApp.activate,
-            tooltip: 'Switch back to ${app!.name}',
-          ),
-        if (media.active)
-          tap(
-            Row(children: [
-              MusicBars(playing: media.playing),
-              const SizedBox(width: 8),
-              Expanded(child: Text('${media.title}${media.artist.isEmpty ? '' : ' · ${media.artist}'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12))),
-              InkWell(
-                borderRadius: BorderRadius.circular(99),
-                onTap: () => widget.system.mediaCommand('toggle'),
-                child: Padding(padding: const EdgeInsets.all(2), child: Icon(media.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 18)),
-              ),
-            ]),
-            () => open('music'),
-            tooltip: 'Now playing',
-          ),
-        const SizedBox(height: 2),
-        // Next tasks: tick the circle to finish one, click the text to open Tasks.
-        if (pending.isEmpty)
-          tap(const Text('Nothing pending. A clear day.', style: TextStyle(color: clayMuted, fontSize: 12)), () => widget.onOpenTab('Tasks'))
-        else
-          for (final t in pending)
-            Row(
-              children: [
-                Tooltip(
-                  message: 'Complete',
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(99),
-                    onTap: () => toggleTask(t),
-                    child: Padding(
-                      padding: const EdgeInsets.all(5),
-                      child: Container(
-                        width: 13,
-                        height: 13,
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: t['priority'] == 'high' ? Colors.red.shade300 : clayMint, width: 1.6)),
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: tap(
-                    Row(children: [
-                      Expanded(child: Text('${t['text']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
-                      if ('${t['due'] ?? ''}'.isNotEmpty)
-                        Text('${t['due']}' == today ? 'Today' : dueLabel('${t['due']}'),
-                            style: TextStyle(color: '${t['due']}'.compareTo(today) < 0 ? Colors.red.shade300 : clayMuted, fontSize: 11)),
-                    ]),
-                    () => widget.onOpenTab('Tasks'),
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                  ),
-                ),
-              ],
-            ),
-        const Spacer(),
-        // Quick controls, right here on the first page.
-        sliderRow(
-          volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-          volume == 0 ? 'Unmute' : 'Mute',
-          volume,
-          () {
-            if (volume == null) return;
-            final mute = volume! > 0;
-            if (mute) mutedFrom = volume;
-            setState(() => volume = mute ? 0 : (mutedFrom ?? 40));
-            widget.system.volume(mute ? null : (mutedFrom ?? 40), mute).then((v) {
-              if (mounted && v != null) setState(() => volume = v);
-            });
-          },
-          setVolume,
-          null,
-        ),
-        sliderRow(
-          Icons.brightness_6_rounded,
-          'Brightness',
-          brightness,
-          null,
-          (v) => setState(() => brightness = v),
-          (v) => widget.system.setBrightness(v).catchError((Object e) {
-            if (mounted) setState(() => error = '$e'.replaceFirst('Exception: ', ''));
-          }),
-          unsupported: 'Use your monitor buttons',
-          trailing: night == null
-              ? null
-              : Tooltip(
-                  message: 'Night Light',
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(99),
-                    onTap: () async {
-                      try {
-                        await widget.system.setNightLight(!night!);
-                        if (mounted) setState(() => night = !night!);
-                      } catch (e) {
-                        if (mounted) setState(() => error = '$e'.replaceFirst('Exception: ', ''));
-                      }
-                    },
-                    child: AnimatedContainer(
-                      duration: Motion.of(Motion.fast),
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: night! ? const Color(0xffffc98a).withValues(alpha: .3) : Colors.white.withValues(alpha: .06),
-                        border: Border.all(color: night! ? const Color(0xffffc98a) : Colors.white.withValues(alpha: .2)),
-                      ),
-                      child: Icon(Icons.nightlight_round, size: 14, color: night! ? const Color(0xffffc98a) : clayMuted),
-                    ),
-                  ),
-                ),
+        Container(width: 7, height: 7, decoration: const BoxDecoration(color: islandGreen, shape: BoxShape.circle)),
+        const SizedBox(width: 7),
+        const Text('Island Desk', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+        const SizedBox(width: 10),
+        ...[
+          go('music', Icons.graphic_eq_rounded, 'Music'),
+          go('today', Icons.checklist_rounded, 'Today'),
+          go('focus', Icons.timer_outlined, 'Focus'),
+          go('controls', Icons.tune_rounded, 'Volume and brightness'),
+          go('hardware', Icons.memory_rounded, 'Hardware'),
+          if (night != null) IslandButton(icon: Icons.nightlight_round, tooltip: 'Night Light', active: night!, onTap: toggleNight),
+          IslandButton(icon: Icons.grid_view_rounded, tooltip: 'Open workspace', onTap: widget.onOpen),
+          IslandButton(icon: Icons.settings_rounded, tooltip: 'Settings', onTap: () => widget.onOpenTab('Settings')),
+          IslandButton(icon: Icons.close_rounded, tooltip: 'Close', onTap: widget.onClose),
+        ].expand((b) => [b, const SizedBox(width: 5)]),
+        Expanded(
+          child: Text(timeLabel(widget.now), maxLines: 1, textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
         ),
       ],
     );
   }
 
+  Widget music(MediaState media) {
+    String mmss(int ms) => '${ms ~/ 60000}:${(ms ~/ 1000 % 60).toString().padLeft(2, '0')}';
+    final position = media.position(widget.now.millisecondsSinceEpoch);
+    Widget placeholder() => Container(
+      width: 48,
+      height: 48,
+      decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [islandPurple, islandGreen])),
+      child: const Icon(Icons.music_note_rounded, color: Color(0xff151a2e)),
+    );
+    if (!media.active) {
+      return Row(children: [
+        ClipRRect(borderRadius: BorderRadius.circular(8), child: placeholder()),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Nothing playing', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              Text('Play something in any app and it shows here.', style: TextStyle(fontSize: 12, color: islandMuted)),
+            ],
+          ),
+        ),
+      ]);
+    }
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: media.art != null ? Image.memory(media.art!, width: 48, height: 48, fit: BoxFit.cover, gaplessPlayback: true) : placeholder(),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(media.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, height: 1.3, fontWeight: FontWeight.w700)),
+                  if (media.artist.isNotEmpty)
+                    Text(media.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.35, color: islandMuted)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            IslandButton(icon: Icons.skip_previous_rounded, tooltip: 'Previous', onTap: () => widget.system.mediaCommand('previous')),
+            const SizedBox(width: 6),
+            IslandButton(icon: media.playing ? Icons.pause_rounded : Icons.play_arrow_rounded, tooltip: media.playing ? 'Pause' : 'Play', onTap: () => widget.system.mediaCommand('toggle')),
+            const SizedBox(width: 6),
+            IslandButton(icon: Icons.skip_next_rounded, tooltip: 'Next', onTap: () => widget.system.mediaCommand('next')),
+          ],
+        ),
+        SizedBox(
+          height: 24,
+          child: Row(
+            children: [
+              Text(mmss(position), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+              const SizedBox(width: 10),
+              Expanded(
+                child: media.durationMs > 0
+                    ? bar(position / media.durationMs)
+                    : Text(media.playing ? '•  LIVE' : '•  PAUSED', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              ),
+              if (media.durationMs > 0) ...[
+                const SizedBox(width: 10),
+                Text(mmss(media.durationMs), style: const TextStyle(fontSize: 11, color: islandMuted, fontFeatures: [FontFeature.tabularFigures()])),
+              ],
+              const SizedBox(width: 12),
+              MusicBars(playing: media.playing),
+              if (media.app.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Container(
+                  constraints: const BoxConstraints(maxWidth: 130),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(color: const Color(0xff20222c), borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white.withValues(alpha: .16))),
+                  child: Text(media.app, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget bar(double value) => ClipRRect(
+    borderRadius: BorderRadius.circular(4),
+    child: LinearProgressIndicator(value: value.clamp(0, 1), minHeight: 4, color: islandGreen, backgroundColor: Colors.white.withValues(alpha: .12)),
+  );
+
+  Widget today() {
+    final store = widget.store, today = localDate(widget.now), weather = widget.weather;
+    final pending = visibleTasks(store.rows('tasks'), 'all', today).where((t) => t['done'] != true).take(3).toList();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 190,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: Text(fullDate(widget.now), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+              ),
+              if (weather != null)
+                tap(
+                  Text('${weather.icon} ${weather.temp}°  ${weather.city}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: islandMuted)),
+                  () => widget.onOpenTab('Settings'),
+                  tooltip: 'Change city in Settings',
+                ),
+              if (app != null)
+                tap(
+                  Text('Working in ${app!.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: islandGreen)),
+                  ForegroundApp.activate,
+                  tooltip: 'Switch back to ${app!.name}',
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (pending.isEmpty)
+                tap(const Text('Nothing pending. A clear day.', style: TextStyle(color: islandMuted, fontSize: 12.5)), () => widget.onOpenTab('Tasks')),
+              for (final t in pending)
+                SizedBox(
+                  height: 27,
+                  child: Row(
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(99),
+                        onTap: () => toggleTask(t),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Container(
+                            width: 13,
+                            height: 13,
+                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: t['priority'] == 'high' ? Colors.red.shade300 : islandGreen, width: 1.6)),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: tap(
+                          Row(children: [
+                            Expanded(child: Text('${t['text']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
+                            if ('${t['due'] ?? ''}'.isNotEmpty)
+                              Text('${t['due']}' == today ? 'Today' : dueLabel('${t['due']}'),
+                                  style: TextStyle(color: '${t['due']}'.compareTo(today) < 0 ? Colors.red.shade300 : islandMuted, fontSize: 11)),
+                          ]),
+                          () => widget.onOpenTab('Tasks'),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget focus() {
+    final timer = widget.store.data['timer'] as Map<String, dynamic>;
+    final running = timer['running'] == true, work = timer['phase'] == 'work';
+    final left = timerRemaining(timer, widget.now.millisecondsSinceEpoch), total = phaseMs('${timer['phase']}', widget.store.settings);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Row(
+          children: [
+            Text(clockText(left), style: TextStyle(fontSize: 30, height: 1.1, fontWeight: FontWeight.w700, color: running ? islandGreen : Colors.white, fontFeatures: const [FontFeature.tabularFigures()])),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: tap(
+                  Text(running ? (work ? 'Focusing' : 'On a break') : (work ? 'Focus ready' : 'Break ready'), style: const TextStyle(fontSize: 13, color: islandMuted)),
+                  () => widget.onOpenTab('Focus'),
+                  tooltip: 'Open Focus',
+                ),
+              ),
+            ),
+            IslandButton(size: 34, icon: running ? Icons.pause_rounded : Icons.play_arrow_rounded, tooltip: running ? 'Pause' : 'Start', active: running, onTap: widget.onFocusToggle),
+            const SizedBox(width: 6),
+            IslandButton(size: 34, icon: Icons.skip_next_rounded, tooltip: 'Skip to ${work ? 'break' : 'focus'}', onTap: widget.onFocusSkip),
+          ],
+        ),
+        const SizedBox(height: 10),
+        bar(total <= 0 ? 0 : 1 - left / total),
+      ],
+    );
+  }
+
+  Widget controls() => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      sliderRow(volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded, volume == 0 ? 'Unmute' : 'Mute', volume, toggleMute, setVolume, null),
+      sliderRow(
+        Icons.brightness_6_rounded,
+        'Brightness',
+        brightness,
+        null,
+        (v) => setState(() => brightness = v),
+        (v) => widget.system.setBrightness(v).catchError(fail),
+        unsupported: 'Use your monitor buttons',
+      ),
+      if (error.isNotEmpty) Text(error, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.red.shade300, fontSize: 11)),
+    ],
+  );
+
   Widget sliderRow(IconData icon, String tooltip, int? value, VoidCallback? onIcon, ValueChanged<int> onChanged, ValueChanged<int>? onEnd,
-      {String unsupported = 'Not available', Widget? trailing}) => SizedBox(
+      {String unsupported = 'Not available'}) => SizedBox(
     height: 32,
     child: Row(
       children: [
@@ -560,16 +583,16 @@ class _PreviewIslandState extends State<PreviewIsland> {
           child: InkWell(
             borderRadius: BorderRadius.circular(99),
             onTap: onIcon,
-            child: Padding(padding: const EdgeInsets.all(5), child: Icon(icon, size: 17, color: clayText)),
+            child: Padding(padding: const EdgeInsets.all(5), child: Icon(icon, size: 17, color: Colors.white)),
           ),
         ),
         Expanded(
           child: value == null
-              ? Padding(padding: const EdgeInsets.only(left: 12), child: Text(unsupported, style: const TextStyle(color: clayFaint, fontSize: 11)))
+              ? Padding(padding: const EdgeInsets.only(left: 12), child: Text(unsupported, style: const TextStyle(color: islandMuted, fontSize: 11)))
               : SliderTheme(
                   data: SliderTheme.of(context).copyWith(
                     trackHeight: 5,
-                    activeTrackColor: clayText,
+                    activeTrackColor: islandGreen,
                     inactiveTrackColor: Colors.white.withValues(alpha: .15),
                     thumbColor: Colors.white,
                     overlayColor: Colors.white.withValues(alpha: .12),
@@ -583,82 +606,33 @@ class _PreviewIslandState extends State<PreviewIsland> {
                   ),
                 ),
         ),
-        SizedBox(width: 34, child: Text(value == null ? '' : '$value', textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, color: clayMuted, fontFeatures: [FontFeature.tabularFigures()]))),
-        if (trailing != null) ...[const SizedBox(width: 6), trailing],
+        SizedBox(width: 34, child: Text(value == null ? '' : '$value', textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, color: islandMuted, fontFeatures: [FontFeature.tabularFigures()]))),
       ],
     ),
   );
 
-  Widget music(MediaState media) {
-    final now = widget.now.millisecondsSinceEpoch;
-    final position = media.position(now);
-    String mmss(int ms) => '${ms ~/ 60000}:${(ms ~/ 1000 % 60).toString().padLeft(2, '0')}';
-    return Column(
-      children: [
-        Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: media.art != null
-                  ? Image.memory(media.art!, width: 64, height: 64, fit: BoxFit.cover, gaplessPlayback: true)
-                  : Container(width: 64, height: 64, color: clayMuted.withValues(alpha: .2), child: const Icon(Icons.music_note_rounded)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(media.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text(media.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: clayMuted)),
-                  Text(media.app, style: const TextStyle(color: clayMuted, fontSize: 12)),
-                ],
-              ),
-            ),
-            MusicBars(playing: media.playing),
-          ],
-        ),
-        if (media.durationMs > 0) ...[
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: position / media.durationMs),
-          Row(children: [Text(mmss(position), style: const TextStyle(fontSize: 11)), const Spacer(), Text('-${mmss(media.durationMs - position)}', style: const TextStyle(fontSize: 11))]),
-        ],
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(tooltip: 'Previous', onPressed: () => widget.system.mediaCommand('previous'), icon: const Icon(Icons.skip_previous_rounded)),
-            GlassChip.icon(tooltip: media.playing ? 'Pause' : 'Play', onTap: () => widget.system.mediaCommand('toggle'), child: Icon(media.playing ? Icons.pause_rounded : Icons.play_arrow_rounded)),
-            IconButton(tooltip: 'Next', onPressed: () => widget.system.mediaCommand('next'), icon: const Icon(Icons.skip_next_rounded)),
-          ],
-        ),
-      ],
-    );
-  }
 
   Widget hardware() {
     final s = stats;
-    if (s == null) return const Center(child: Text('Measuring…', style: TextStyle(color: clayMuted)));
+    if (s == null) return const Center(child: Text('Measuring…', style: TextStyle(color: islandMuted)));
     String speed(int? b) => b == null ? '–' : b > 1 << 20 ? '${(b / (1 << 20)).toStringAsFixed(1)} MB/s' : '${(b / 1024).round()} KB/s';
-    Widget meter(String label, int? value, [String? detail]) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(width: 44, child: Text(label, style: const TextStyle(color: clayMuted))),
-          Expanded(child: LinearProgressIndicator(value: value == null ? 0 : value / 100)),
-          SizedBox(width: 110, child: Text('  ${value == null ? '–' : '$value%'}${detail == null ? '' : ' · $detail'}', style: const TextStyle(fontSize: 12))),
-        ],
-      ),
+    Widget meter(String label, int? value) => Expanded(
+      child: Row(children: [
+        SizedBox(width: 36, child: Text(label, style: const TextStyle(fontSize: 12, color: islandMuted))),
+        Expanded(child: bar((value ?? 0) / 100)),
+        SizedBox(width: 42, child: Text(value == null ? '–' : '$value%', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, fontFeatures: [FontFeature.tabularFigures()]))),
+      ]),
     );
     return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        meter('CPU', s.cpu),
-        meter('RAM', s.ramTotal == 0 ? null : s.ramUsed * 100 ~/ s.ramTotal, '${(s.ramUsed / (1 << 30)).toStringAsFixed(1)} GB'),
-        meter('GPU', s.gpu),
-        meter('Disk', s.disk),
-        Row(children: [const Text('Network  ', style: TextStyle(color: clayMuted)), Text('↑ ${speed(s.up)}   ↓ ${speed(s.down)}', style: const TextStyle(fontSize: 12))]),
+        Row(children: [meter('CPU', s.cpu), const SizedBox(width: 24), meter('RAM', s.ramTotal == 0 ? null : s.ramUsed * 100 ~/ s.ramTotal)]),
+        Row(children: [meter('GPU', s.gpu), const SizedBox(width: 24), meter('Disk', s.disk)]),
+        Text('Network   ↑ ${speed(s.up)}   ↓ ${speed(s.down)}', style: const TextStyle(fontSize: 12, color: islandMuted)),
       ],
     );
   }
-
 }
 
 /// Ctrl+Alt+Space / N / T from any app.

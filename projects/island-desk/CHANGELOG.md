@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0
+
+- The pill is smaller (240x36) and shows only the time, the day and the battery.
+- The hover card is a wide, short navy-to-teal panel with a purple-green rim. Round buttons switch between music, today, focus, volume/brightness and hardware, plus Night Light, workspace, settings and close.
+- The island grows and shrinks with a smooth ease in and out, and one hover area covers both sizes.
+
 ## 0.21.0
 
 - Island pill is pure black.
