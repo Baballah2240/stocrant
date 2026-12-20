@@ -215,6 +215,10 @@ class Appear extends StatefulWidget {
   final Widget child;
   final int index;
   const Appear({super.key, required this.child, this.index = 0});
+
+  /// Set while the workspace is prepared out of sight: rows start in place, so their entrance does
+  /// not run on top of the island's opening motion.
+  static bool instant = false;
   @override
   State<Appear> createState() => _AppearState();
 }
@@ -225,6 +229,10 @@ class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    if (Appear.instant) {
+      controller.value = 1;
+      return;
+    }
     final delay = Motion.reduced ? 0 : (widget.index.clamp(0, 10) * 28);
     Future<void>.delayed(Duration(milliseconds: delay), () {
       if (mounted) controller.forward();
@@ -408,7 +416,10 @@ class LiquidGlass extends StatefulWidget {
   final double radius;
   /// 0 is the black pill, 1 the open navy-to-teal card.
   final double open;
-  const LiquidGlass({super.key, required this.child, required this.radius, this.open = 0});
+
+  /// Whether a soft light follows the pointer.
+  final bool lit;
+  const LiquidGlass({super.key, required this.child, required this.radius, this.open = 0, this.lit = true});
   @override
   State<LiquidGlass> createState() => _LiquidGlassState();
 }
@@ -417,7 +428,7 @@ class _LiquidGlassState extends State<LiquidGlass> {
   Offset? pointer;
   @override
   Widget build(BuildContext context) => MouseRegion(
-    onHover: (e) => setState(() => pointer = e.localPosition),
+    onHover: widget.lit ? (e) => setState(() => pointer = e.localPosition) : null,
     onExit: (_) => setState(() => pointer = null),
     child: LayoutBuilder(
       builder: (context, size) {
@@ -488,14 +499,6 @@ class _LiquidGlassState extends State<LiquidGlass> {
       },
     ),
   );
-}
-
-/// The purple-to-green edge of the open island, for the workspace window.
-class IslandRim extends StatelessWidget {
-  final Widget child;
-  const IslandRim({super.key, required this.child});
-  @override
-  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _RimPainter(BorderRadius.circular(8), 1), child: child);
 }
 
 class _RimPainter extends CustomPainter {

@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 
 /// Island modes on Windows: a pill at the top edge, a hover preview, the full workspace,
 /// or a small quick-capture box.
-enum IslandMode { compact, preview, expanded, capture }
+/// From the smallest to the largest shape.
+enum IslandMode { compact, preview, capture, expanded }
 
 /// Events from the native window (tray, global shortcuts, focus changes).
 class DesktopEvent {
@@ -40,9 +41,11 @@ class Desktop {
     });
   }
 
-  static Future<void> place(IslandMode mode, {required bool topmost, int offsetY = 5}) async {
-    if (!available) return;
-    await _channel.invokeMethod<void>('window', {'mode': mode.name, 'topmost': topmost, 'offsetY': offsetY});
+  /// [area] is the part of the window in use: the larger shape while the island is still shrinking.
+  /// Returns how far below the window's top the island sits.
+  static Future<double> place(IslandMode mode, {IslandMode? area, required bool topmost, int offsetY = 5}) async {
+    if (!available) return 0;
+    return await _channel.invokeMethod<double>('window', {'mode': mode.name, 'area': (area ?? mode).name, 'topmost': topmost, 'offsetY': offsetY}) ?? 0;
   }
 
   /// Returns false when another app already owns the combination.

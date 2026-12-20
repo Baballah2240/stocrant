@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:island_desk_flutter/clay_theme.dart';
+import 'package:island_desk_flutter/desktop.dart';
 import 'package:island_desk_flutter/island.dart';
 import 'package:island_desk_flutter/windows_system.dart';
 import 'package:island_desk_flutter/workspace_store.dart';
@@ -80,53 +81,76 @@ void main() {
     await shot(tester, 'pill');
   });
 
-  testWidgets('the island grows on hover, can reverse midway without a jump, and reports when closed', (tester) async {
-    var open = false, closed = 0;
+  testWidgets('the island grows and shrinks without a jump, turns round midway and keeps the workspace', (tester) async {
+    tester.view.physicalSize = const Size(1000, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var mode = IslandMode.compact, settled = 0;
     late StateSetter update;
+    final field = TextEditingController();
+    addTearDown(field.dispose);
     await tester.pumpWidget(MaterialApp(
       theme: clayTheme,
-      home: StatefulBuilder(builder: (context, setState) {
+      builder: (context, child) => StatefulBuilder(builder: (context, setState) {
         update = setState;
         return IslandShell(
-          open: open,
-          onHover: (inside) => setState(() => open = inside),
-          onClosed: () => closed++,
+          mode: mode,
+          inset: 30,
+          onHover: (inside) {
+            if (mode.index <= IslandMode.preview.index) setState(() => mode = inside ? IslandMode.preview : IslandMode.compact);
+          },
+          onSettled: () => settled++,
           pill: const Text('pill'),
-          card: (_) => const Text('card'),
+          card: (_) => const Tooltip(message: 'tip', child: Text('card')),
+          capture: (_) => const Material(child: TextField()),
+          workspace: child!,
         );
       }),
+      home: Scaffold(body: TextField(controller: field)),
     ));
-    double width() => tester.getSize(find.byType(LiquidGlass)).width;
-    expect(width(), 240);
+    Rect shape() => tester.getRect(find.byType(LiquidGlass));
+    expect(shape(), const Rect.fromLTWH(380, 30, 240, 36));
     expect(find.text('card'), findsNothing);
-    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
-    await mouse.addPointer(location: const Offset(10, 400));
-    await mouse.moveTo(const Offset(400, 18));
-    await tester.pump();
-    var last = width(), biggest = 0.0;
-    void step() {
-      biggest = biggest > (width() - last).abs() ? biggest : (width() - last).abs();
-      last = width();
+
+    var last = shape(), biggest = 0.0;
+    Future<void> run(int frames) async {
+      for (var i = 0; i < frames; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final now = shape();
+        biggest = [biggest, (now.width - last.width).abs(), (now.height - last.height).abs()].reduce((a, b) => a > b ? a : b);
+        last = now;
+      }
     }
 
-    for (var i = 0; i < 9; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      step();
-    }
-    expect(last, inExclusiveRange(300, 530));
-    await mouse.moveTo(const Offset(10, 400)); // leave halfway
-    for (var i = 0; i < 60; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      step();
-    }
-    expect(biggest, lessThan(40)); // no jump in any frame
-    await tester.pumpAndSettle();
-    expect(width(), 240);
-    expect(closed, 1);
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(10, 700));
+    await mouse.moveTo(const Offset(500, 48));
+    await run(9);
+    expect(last.width, inExclusiveRange(300, 530));
+    await mouse.moveTo(const Offset(10, 700)); // leave halfway
+    await run(80);
+    expect(biggest, lessThan(40));
+    expect(shape(), const Rect.fromLTWH(380, 30, 240, 36));
+    expect(settled, 1); // the interrupted move does not count
     expect(find.text('card'), findsNothing);
-    update(() => open = true);
+
+    // Opening the workspace is the same motion, and typing survives folding it away.
+    biggest = 0;
+    update(() => mode = IslandMode.expanded);
+    await tester.pump();
+    await run(90);
+    expect(biggest, lessThan(70));
+    expect(shape(), const Rect.fromLTWH(0, 0, 1000, 720));
+    await tester.enterText(find.byType(TextField), 'draft');
+    update(() => mode = IslandMode.compact);
     await tester.pumpAndSettle();
-    expect(width(), 540);
+    expect(find.byType(TextField), findsNothing); // hidden, not lost
+    update(() => mode = IslandMode.expanded);
+    await tester.pumpAndSettle();
+    expect(find.text('draft'), findsOneWidget);
+    update(() => mode = IslandMode.capture);
+    await tester.pumpAndSettle();
+    expect(shape(), const Rect.fromLTWH(220, 30, 560, 152));
     expect(tester.takeException(), isNull);
   });
 

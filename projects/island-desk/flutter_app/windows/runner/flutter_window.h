@@ -51,12 +51,11 @@ class FlutterWindow : public Win32Window {
   static LRESULT CALLBACK StickyProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
   void AddTray();
   void ShowTrayMenu();
-  void Place(const std::string& mode, int offset_y);
-  // Liquid-glass island: see-through window, cut to the pill while it rests.
-  bool glass_ = false;
-  std::string glass_mode_;
-  void ApplyGlass(bool glass);
-  void ShapeWindow(int width, int height);
+  // One see-through window for every size of the island; returns the island's distance from its top.
+  double Place(const std::string& mode, const std::string& area, int offset_y);
+  void ShapeWindow(const std::string& area);
+  std::string mode_;
+  int inset_ = 0;
   // The app in use before the island was hovered.
   HWND last_app_ = nullptr;
   HWINEVENTHOOK foreground_hook_ = nullptr;

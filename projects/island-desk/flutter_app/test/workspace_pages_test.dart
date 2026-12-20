@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:island_desk_flutter/clay_theme.dart';
 import 'package:island_desk_flutter/main.dart';
 import 'package:island_desk_flutter/workspace_store.dart';
 
@@ -42,7 +41,7 @@ void main() {
         {'id': 't2', 'text': 'Book flights', 'priority': 'medium', 'due': '', 'reminderAt': '', 'notified': false, 'done': true, 'createdAt': at},
       ]);
       final key = GlobalKey();
-      await tester.pumpWidget(RepaintBoundary(key: key, child: IslandRim(child: IslandDesk(store: store, desktop: false))));
+      await tester.pumpWidget(RepaintBoundary(key: key, child: IslandDesk(store: store, desktop: false)));
       await tester.pumpAndSettle();
       for (final page in ['Notes', 'Tasks', 'Calculator', 'Focus', 'Tools', 'Shortcuts', 'Translate', 'Settings']) {
         await tester.ensureVisible(find.text(page).first);

@@ -543,61 +543,68 @@ void FlutterWindow::ShowTrayMenu() {
 }
 
 namespace {
-// The island's window always has the open card's size; Flutter animates the shape inside it, in step
-// with the display. At rest only the pill is part of the window, so clicks beside it pass through.
-constexpr int kCardWidth = 540, kCardHeight = 152, kPillWidth = 240, kPillHeight = 36;
+// The window always has the workspace's size and is see-through. Flutter animates the island inside
+// it, in step with the display, and only the part in use belongs to the window (its region), so
+// clicks beside the island reach whatever is behind it.
+constexpr int kWindowWidth = 1000, kWindowHeight = 720, kPillWidth = 240, kPillHeight = 36,
+              kCardWidth = 540, kCaptureWidth = 560, kCardHeight = 152;
 }  // namespace
 
-void FlutterWindow::ApplyGlass(bool glass) {
+void FlutterWindow::ShapeWindow(const std::string& area) {
   HWND hwnd = GetHandle();
-  // Clear glass: Flutter paints the tint, rim and sheen, and the area outside the pill is see-through.
-  // (Windows' acrylic always blurs the full rectangle, which showed square corners around the pill.)
-  const DWORD backdrop = 1;  // DWMSBT_NONE
-  DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof(backdrop));
-  const DWORD corners = glass ? 1 /* DWMWCP_DONOTROUND, the region rounds it */ : 2 /* DWMWCP_ROUND */;
-  DwmSetWindowAttribute(hwnd, 33, &corners, sizeof(corners));
-  glass_ = glass;
+  RECT client;
+  GetClientRect(hwnd, &client);
+  if (area == "expanded") { SetWindowRgn(hwnd, CreateRectRgn(0, 0, client.right, client.bottom), TRUE); return; }
+  const UINT dpi = GetDpiForWindow(hwnd);
+  const bool pill = area == "compact";
+  // A hair larger than the shape, so Flutter's smooth edge is never cut.
+  const int pad = 2, w = MulDiv(pill ? kPillWidth : area == "capture" ? kCaptureWidth : kCardWidth, dpi, 96) + 2 * pad;
+  const int h = MulDiv(pill ? kPillHeight : kCardHeight, dpi, 96) + 2 * pad;
+  const int left = (client.right - w) / 2, top = inset_ - pad;
+  SetWindowRgn(hwnd, pill ? CreateRoundRectRgn(left, top, left + w + 1, top + h + 1, h, h)
+                          : CreateRectRgn(left, top, left + w, top + h), TRUE);
 }
 
-void FlutterWindow::ShapeWindow(int width, int height) {
+// `area` is the larger of the old and new modes while the island is still shrinking.
+double FlutterWindow::Place(const std::string& mode, const std::string& area, int offset_y) {
   HWND hwnd = GetHandle();
-  if (!glass_) { SetWindowRgn(hwnd, nullptr, TRUE); return; }
-  if (glass_mode_ == "preview") { SetWindowRgn(hwnd, CreateRectRgn(0, 0, width, height), TRUE); return; }
-  const UINT dpi = GetDpiForWindow(hwnd);
-  // A hair larger than the pill, so Flutter's smooth edge is never cut.
-  const int pad = 2, w = MulDiv(kPillWidth, dpi, 96) + 2 * pad, h = MulDiv(kPillHeight, dpi, 96) + pad;
-  const int left = (width - w) / 2;
-  SetWindowRgn(hwnd, CreateRoundRectRgn(left, -pad, left + w + 1, h + 1, h + pad, h + pad), TRUE);
-}
-
-void FlutterWindow::Place(const std::string& mode, int offset_y) {
-  HWND hwnd = GetHandle();
-  // The island follows the monitor the pointer is on, like the desktop version.
-  POINT cursor;
-  GetCursorPos(&cursor);
-  MONITORINFO info{sizeof(info)};
-  GetMonitorInfo(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &info);
-  const RECT area = info.rcWork;
-  const UINT dpi = GetDpiForWindow(hwnd);
-  const auto scale = [dpi](int value) { return MulDiv(value, dpi, 96); };
-  int width = 1000, height = 720;
-  if (mode == "compact" || mode == "preview") { width = kCardWidth; height = kCardHeight; }
-  else if (mode == "capture") { width = 560; height = 150; }
-  width = (std::min)(scale(width), static_cast<int>(area.right - area.left));
-  height = (std::min)(scale(height), static_cast<int>(area.bottom - area.top));
-  const int x = area.left + (area.right - area.left - width) / 2;
-  const int y = area.top + (std::min)(scale(offset_y), static_cast<int>(area.bottom - area.top - height));
-  const bool glass = mode == "compact" || mode == "preview";
-  const bool staying = glass && glass_ && IsWindowVisible(hwnd);  // pill <-> card: do not take focus
-  glass_mode_ = mode;
-  if (!staying) ApplyGlass(glass);
-  SetWindowPos(hwnd, topmost_ ? HWND_TOPMOST : HWND_NOTOPMOST, x, y, width, height,
-               staying ? SWP_NOACTIVATE : SWP_SHOWWINDOW | SWP_FRAMECHANGED);
-  ShapeWindow(width, height);
-  if (mode == "expanded" || mode == "capture") {
+  if (mode_.empty()) {
+    const DWORD backdrop = 1 /* DWMSBT_NONE */, corners = 1 /* DWMWCP_DONOTROUND, Flutter rounds it */;
+    DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdrop, sizeof(backdrop));
+    DwmSetWindowAttribute(hwnd, 33, &corners, sizeof(corners));
+  }
+  const HWND level = topmost_ ? HWND_TOPMOST : HWND_NOTOPMOST;
+  if (mode != area && !mode_.empty()) {
+    SetWindowPos(hwnd, level, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+  } else {
+    // The island follows the monitor the pointer is on, like the desktop version.
+    POINT cursor;
+    GetCursorPos(&cursor);
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfo(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &info);
+    const RECT work = info.rcWork;
+    // Moving to a monitor with another scale changes the sizes, so then place it once more.
+    for (int pass = 0; pass < 2; pass++) {
+      const UINT dpi = GetDpiForWindow(hwnd);
+      const int width = (std::min)(MulDiv(kWindowWidth, dpi, 96), static_cast<int>(work.right - work.left));
+      const int height = (std::min)(MulDiv(kWindowHeight, dpi, 96), static_cast<int>(work.bottom - work.top));
+      const int wanted = MulDiv(offset_y, dpi, 96);
+      const int top = (std::min)(wanted, static_cast<int>(work.bottom - work.top) - height);
+      // Where the workspace would not fit that low, the window sits higher and the island lower in it.
+      inset_ = (std::max)(0, (std::min)(wanted - top, height - MulDiv(kCardHeight, dpi, 96)));
+      SetWindowPos(hwnd, level, work.left + (work.right - work.left - width) / 2, work.top + top, width, height,
+                   SWP_NOACTIVATE | SWP_SHOWWINDOW | (mode_.empty() ? SWP_FRAMECHANGED : 0));
+      if (GetDpiForWindow(hwnd) == dpi) break;
+    }
+  }
+  ShapeWindow(area);
+  const bool takes_keyboard = mode != mode_ && (mode == "expanded" || mode == "capture");
+  mode_ = mode;
+  if (takes_keyboard) {
     SetForegroundWindow(hwnd);
     if (flutter_controller_) SetFocus(flutter_controller_->view()->GetNativeWindow());
   }
+  return inset_ * 96.0 / GetDpiForWindow(hwnd);
 }
 
 bool FlutterWindow::OnCreate() {
@@ -610,7 +617,7 @@ bool FlutterWindow::OnCreate() {
   SetWindowLongPtr(hwnd, GWL_EXSTYLE, WS_EX_TOOLWINDOW);
   const DWORD round = 2;  // DWMWCP_ROUND
   DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &round, sizeof(round));
-  // Let the acrylic backdrop show through wherever Flutter paints transparent (the glass island).
+  // Let the desktop show through wherever Flutter paints nothing.
   const MARGINS sheet{-1, -1, -1, -1};
   DwmExtendFrameIntoClientArea(hwnd, &sheet);
   const BOOL dark = TRUE;
@@ -638,8 +645,8 @@ bool FlutterWindow::OnCreate() {
       std::string mode = Arg<std::string>(args, "mode").value_or(
           Arg<bool>(args, "compact").value_or(false) ? "compact" : "expanded");
       if (auto top = Arg<bool>(args, "topmost")) topmost_ = *top;
-      Place(mode, static_cast<int>(IntArg(args, "offsetY", 5)));
-      result->Success();
+      const double inset = Place(mode, Arg<std::string>(args, "area").value_or(mode), static_cast<int>(IntArg(args, "offsetY", 5)));
+      result->Success(flutter::EncodableValue(inset));
     } else if (method == "hotkey") {
       // {id: 1-4, modifiers: MOD_* flags, key: virtual-key code}; returns whether Windows accepted it.
       const int id = static_cast<int>(IntArg(args, "id", 0));

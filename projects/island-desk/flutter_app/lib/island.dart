@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'clay_theme.dart';
@@ -117,57 +119,147 @@ class CompactIsland extends StatelessWidget {
   );
 }
 
-/// The floating island. One spring drives its size, corners, colours and content on every screen
-/// refresh, and can turn round midway without a jump. The window around it is see-through.
+/// The floating island in all its sizes: pill, hover card, quick capture and workspace. Springs drive
+/// its size, corners, colours and content on every screen refresh, and can change their mind midway
+/// without a jump. The window around it is see-through and never resizes.
 class IslandShell extends StatefulWidget {
-  static const pillSize = Size(240, 36), cardSize = Size(540, 152);
-  final bool open;
+  static const pillSize = Size(240, 36), cardSize = Size(540, 152), captureSize = Size(560, 152), workspaceSize = Size(1000, 720);
+  final IslandMode mode;
+
+  /// Distance from the window's top for everything but the workspace.
+  final double inset;
   final Widget pill;
-  final WidgetBuilder card;
+  final WidgetBuilder card, capture;
+
+  /// Stays alive while hidden, so it opens at once and keeps its place.
+  final Widget workspace;
   final ValueChanged<bool> onHover;
 
-  /// Called when the island has finished shrinking back to the pill.
-  final VoidCallback onClosed;
-  const IslandShell({super.key, required this.open, required this.pill, required this.card, required this.onHover, required this.onClosed});
+  /// Called when the island has reached the size for its mode.
+  final VoidCallback onSettled;
+  const IslandShell({
+    super.key,
+    required this.mode,
+    this.inset = 0,
+    required this.pill,
+    required this.card,
+    required this.capture,
+    required this.workspace,
+    required this.onHover,
+    required this.onSettled,
+  });
   @override
   State<IslandShell> createState() => _IslandShellState();
 }
 
 class _IslandShellState extends State<IslandShell> with SingleTickerProviderStateMixin {
-  // Critically damped: starts and ends gently, with no bounce.
-  static final _spring = SpringDescription.withDampingRatio(mass: 1, stiffness: 260);
-  late final AnimationController motion = AnimationController.unbounded(vsync: this, value: widget.open ? 1 : 0);
+  // Critically damped: they start and end gently, with no bounce. The workspace travels further, so slower.
+  static final _quick = SpringDescription.withDampingRatio(mass: 1, stiffness: 260);
+  static final _calm = SpringDescription.withDampingRatio(mass: 1, stiffness: 170);
+  static const _pixels = Tolerance(distance: .1, velocity: 1), _parts = Tolerance(distance: .002, velocity: .02);
+
+  // Width, height, top, corner radius, colour (0 black, 1 lit), then how present each mode's content is.
+  static const _width = 0, _height = 1, _top = 2, _radius = 3, _colour = 4, _content = 5;
+  late final Ticker ticker = createTicker(_tick);
+  final frame = ValueNotifier(0);
+  List<double> value = const [], target = const [];
+  List<SpringSimulation> springs = const [];
+  late IslandMode shown = mode;
+
+  /// While moving, the workspace is a picture of itself: redrawing it all on every frame is too slow.
+  final picture = SnapshotController();
+  IslandMode get mode => widget.mode;
 
   @override
-  void didUpdateWidget(IslandShell old) {
-    super.didUpdateWidget(old);
-    if (widget.open == old.open) return;
-    final target = widget.open ? 1.0 : 0.0;
-    void done() {
-      if (!mounted) return;
-      motion.value = target;
-      setState(() {}); // drops the hidden card
-      if (!widget.open) widget.onClosed();
-    }
+  void initState() {
+    super.initState();
+    // The workspace is built out of sight; its rows should not make their entrance when it opens.
+    Appear.instant = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => Appear.instant = false);
+  }
 
-    if (Motion.reduced) {
-      motion.value = target;
-      WidgetsBinding.instance.addPostFrameCallback((_) => done());
-    } else {
-      // A reversed spring never completes this future, so only the last move reports.
-      motion.animateWith(SpringSimulation(_spring, motion.value, target, motion.velocity)).then((_) => done());
+  double present(IslandMode mode) => value[_content + mode.index];
+
+  List<double> _targetFor(IslandMode mode, Size window) {
+    final size = switch (mode) {
+      IslandMode.compact => IslandShell.pillSize,
+      IslandMode.preview => IslandShell.cardSize,
+      IslandMode.capture => IslandShell.captureSize,
+      IslandMode.expanded => _workspaceIn(window),
+    };
+    return [
+      size.width,
+      size.height,
+      mode == IslandMode.expanded ? 0 : widget.inset,
+      mode == IslandMode.compact ? 18 : mode == IslandMode.expanded ? 22 : 28,
+      mode == IslandMode.compact ? 0 : 1,
+      for (final m in IslandMode.values) m == mode ? 1 : 0,
+    ];
+  }
+
+  Size _workspaceIn(Size window) =>
+      Size(window.width.clamp(0, IslandShell.workspaceSize.width), window.height.clamp(0, IslandShell.workspaceSize.height));
+
+  /// Runs during layout, where the window's size is known.
+  void _aim(Size window) {
+    final next = _targetFor(mode, window);
+    if (listEquals(next, target)) return;
+    final changedMode = mode != shown;
+    final from = shown;
+    target = next;
+    shown = mode;
+    if (value.isEmpty || Motion.reduced || (!changedMode && !ticker.isActive)) {
+      ticker.stop();
+      springs = const [];
+      value = next;
+      if (changedMode) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _settled());
+      }
+      return;
     }
+    final spring = from == IslandMode.expanded || shown == IslandMode.expanded ? _calm : _quick;
+    final speed = [for (var i = 0; i < next.length; i++) springs.isEmpty ? 0.0 : springs[i].dx(_elapsed)];
+    springs = [
+      for (var i = 0; i < next.length; i++) SpringSimulation(spring, value[i], next[i], speed[i], tolerance: i < _colour ? _pixels : _parts),
+    ];
+    _elapsed = 0;
+    ticker.stop();
+    ticker.start();
+    if (from == IslandMode.expanded || shown == IslandMode.expanded) picture.allowSnapshotting = true;
+  }
+
+  double _elapsed = 0;
+  void _tick(Duration elapsed) {
+    _elapsed = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    if (springs.every((s) => s.isDone(_elapsed))) {
+      ticker.stop();
+      springs = const [];
+      value = target;
+      _settled();
+    } else {
+      value = [for (final s in springs) s.x(_elapsed)];
+    }
+    frame.value++;
+  }
+
+  void _settled() {
+    if (!mounted) return;
+    picture.allowSnapshotting = false;
+    setState(() {}); // drops hidden content
+    widget.onSettled();
   }
 
   @override
   void dispose() {
-    motion.dispose();
+    picture.dispose();
+    ticker.dispose();
+    frame.dispose();
     super.dispose();
   }
 
-  /// Content is laid out once at its final size; the growing shape only reveals it.
-  Widget content(Size size, bool active, Widget child) => IgnorePointer(
-    ignoring: !active,
+  /// Content is laid out once at its final size; the moving shape only reveals it.
+  Widget content(IslandMode mode, Size size, Widget child) => IgnorePointer(
+    ignoring: this.mode != mode,
     child: OverflowBox(
       alignment: Alignment.topCenter,
       minWidth: size.width,
@@ -179,41 +271,72 @@ class _IslandShellState extends State<IslandShell> with SingleTickerProviderStat
   );
 
   @override
-  Widget build(BuildContext context) {
-    final pill = content(IslandShell.pillSize, !widget.open, widget.pill);
-    final card = widget.open || motion.value > 0 ? content(IslandShell.cardSize, widget.open, widget.card(context)) : null;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: AnimatedBuilder(
-        animation: motion,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, window) {
+      _aim(window.biggest);
+      bool visible(IslandMode m) => mode == m || present(m) > 0;
+      // Small content sits outside the workspace's Navigator, so it needs its own layer for tooltips.
+      Widget? small(IslandMode mode, Size size, WidgetBuilder build) =>
+          visible(mode) ? content(mode, size, Overlay.wrap(child: build(context))) : null;
+      final pill = small(IslandMode.compact, IslandShell.pillSize, (_) => widget.pill);
+      final card = small(IslandMode.preview, IslandShell.cardSize, widget.card);
+      final capture = small(IslandMode.capture, IslandShell.captureSize, widget.capture);
+      final open = mode == IslandMode.expanded;
+      final workspace = content(
+        IslandMode.expanded,
+        _workspaceIn(window.biggest),
+        SnapshotWidget(
+          controller: picture,
+          mode: SnapshotMode.permissive,
+          child: ExcludeFocus(excluding: !open, child: TickerMode(enabled: visible(IslandMode.expanded), child: widget.workspace)),
+        ),
+      );
+      return AnimatedBuilder(
+        animation: frame,
         builder: (context, _) {
-          final t = motion.value.clamp(0.0, 1.0);
-          return SizedBox.fromSize(
-            size: Size.lerp(IslandShell.pillSize, IslandShell.cardSize, t),
-            child: MouseRegion(
-              onEnter: (_) => widget.onHover(true),
-              onExit: (_) => widget.onHover(false),
-              child: LiquidGlass(
-                radius: 18 + 10 * t,
-                open: t,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Opacity(opacity: (1 - t / .3).clamp(0, 1), child: pill),
-                    if (card != null)
-                      Opacity(
-                        opacity: Curves.easeInOut.transform(((t - .2) / .7).clamp(0, 1)),
-                        child: Transform.scale(scale: .95 + .05 * t, alignment: Alignment.topCenter, child: card),
-                      ),
-                  ],
+          // The old content is gone before the new one appears, so they never overlap.
+          double fade(IslandMode mode) => Curves.easeInOut.transform(((present(mode) - .45) / .5).clamp(0, 1));
+          Widget layer(IslandMode mode, Widget child) => Opacity(
+            key: ValueKey(mode),
+            opacity: fade(mode),
+            child: Transform.scale(scale: .95 + .05 * present(mode), alignment: Alignment.topCenter, child: child),
+          );
+          return Align(
+            alignment: Alignment.topCenter,
+            child: Padding(
+              padding: EdgeInsets.only(top: value[_top].clamp(0, double.infinity)),
+              child: SizedBox(
+                width: value[_width],
+                height: value[_height],
+                child: MouseRegion(
+                  onEnter: (_) => widget.onHover(true),
+                  onExit: (_) => widget.onHover(false),
+                  child: LiquidGlass(
+                    radius: value[_radius],
+                    open: value[_colour].clamp(0, 1),
+                    lit: !open,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Offstage(
+                          key: const ValueKey(IslandMode.expanded),
+                          offstage: !open && present(IslandMode.expanded) <= 0,
+                          child: Opacity(opacity: fade(IslandMode.expanded), child: workspace),
+                        ),
+                        if (pill != null) layer(IslandMode.compact, pill),
+                        if (card != null) layer(IslandMode.preview, card),
+                        if (capture != null) layer(IslandMode.capture, capture),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           );
         },
-      ),
-    );
-  }
+      );
+    },
+  );
 }
 
 /// A round dark button on the hover card; mint when it is the open page or switched on.

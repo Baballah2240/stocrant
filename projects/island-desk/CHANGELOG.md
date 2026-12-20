@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0
+
+- Opening and closing the workspace and quick capture is now the same smooth motion as hover: the island grows around them inside one see-through window, instead of the window changing size.
+- While it moves, the workspace is drawn as a picture of itself, which halves the work per frame.
+- The workspace stays ready while folded, so it opens at once and keeps unsaved drafts such as a translation.
+- New app icon in the island's style, with more sizes so it stays sharp in the tray and taskbar.
+
 ## 0.26.0
 
 - The tray menu matches the island: navy-to-teal with the purple-green edge, icons, and a green highlight. Arrow keys, Enter and Esc work as before, and the standard Windows menu is still used when a screen reader is running.

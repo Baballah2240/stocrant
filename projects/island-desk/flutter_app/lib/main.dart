@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.26.0';
+const appVersion = '0.27.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +30,7 @@ Future<void> start() async {
     runApp(
       MaterialApp(
         theme: clayTheme,
+        builder: (context, child) => DecoratedBox(decoration: const BoxDecoration(gradient: shellGradient), child: child),
         home: Scaffold(
           body: SafeArea(
             child: Padding(
@@ -81,7 +82,9 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     pageMotion.duration = Motion.of(Motion.base);
     pageMotion.forward(from: 0);
   }
-  IslandMode mode = IslandMode.expanded;
+  IslandMode mode = IslandMode.expanded, area = IslandMode.expanded;
+  double inset = 0;
+  final workspaceFocus = FocusNode(debugLabel: 'workspace');
   String captureKind = 'auto';
   Timer? clock, hoverTimer, weatherTimer, batteryTimer;
   StreamSubscription<DesktopEvent>? events;
@@ -115,7 +118,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     clock = Timer.periodic(const Duration(seconds: 1), (_) => tick());
     if (desktop && widget.system != null) {
       final system = widget.system!;
-      mode = IslandMode.compact;
+      mode = area = IslandMode.compact;
       unawaited(place());
       events = Desktop.events.stream.listen(onDesktopEvent);
       system.startMedia();
@@ -256,19 +259,34 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
     say('$title. $text');
   }
 
-  Future<void> place() => Desktop.place(
-    mode,
-    topmost: settings['alwaysOnTop'] != false,
-    offsetY: ((settings['offsetY'] as num?) ?? 5).toInt(),
-  );
+  Future<void> place() async {
+    final top = await Desktop.place(
+      mode,
+      area: area,
+      topmost: settings['alwaysOnTop'] != false,
+      offsetY: ((settings['offsetY'] as num?) ?? 5).toInt(),
+    );
+    if (mounted && top != inset) setState(() => inset = top);
+  }
 
   Future<void> setMode(IslandMode next) async {
     hoverTimer?.cancel();
     if (!desktop || next == mode) return;
-    final shrinking = mode == IslandMode.preview && next == IslandMode.compact;
     setState(() => mode = next);
-    // The window is cut back to the pill once the card has finished shrinking (see onClosed).
-    if (!shrinking) await place();
+    // Growing takes the new space at once; shrinking gives it back when the motion ends (see settled).
+    if (next.index > area.index) area = next;
+    if (next == IslandMode.expanded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !workspaceFocus.hasFocus) workspaceFocus.requestFocus();
+      });
+    }
+    await place();
+  }
+
+  void settled() {
+    if (area == mode) return;
+    area = mode;
+    unawaited(place());
   }
 
   Future<void> registerShortcuts() async {
@@ -393,6 +411,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
   void dispose() {
     clock?.cancel();
     pageMotion.dispose();
+    workspaceFocus.dispose();
     hoverTimer?.cancel();
     weatherTimer?.cancel();
     batteryTimer?.cancel();
@@ -412,64 +431,47 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
       title: 'Island Desk',
       theme: clayTheme,
       scaffoldMessengerKey: messenger,
-      // The pill and hover card are liquid glass over the desktop; everything else is clay.
-      builder: (context, child) => glass ? child! : DecoratedBox(decoration: const BoxDecoration(gradient: shellGradient), child: desktop ? IslandRim(child: child!) : child),
-      home: Builder(
-        // Pill, preview, capture and workspace fade and settle into each other.
-        builder: (context) => AnimatedSwitcher(
-          duration: Motion.of(Motion.base),
-          switchInCurve: Motion.easeOut,
-          switchOutCurve: Curves.easeIn,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(scale: Tween(begin: .97, end: 1.0).animate(animation), alignment: Alignment.topCenter, child: child),
-          ),
-          child: KeyedSubtree(key: ValueKey(glass ? 'island' : mode.name), child: switch (mode) {
-          IslandMode.compact || IslandMode.preview => IslandShell(
-            open: mode == IslandMode.preview,
-            onHover: hover,
-            onClosed: () => unawaited(place()),
-            pill: CompactIsland(
-            now: now,
-            battery: battery,
-            onOpen: () => setMode(IslandMode.expanded),
-            ),
-            card: (context) => PreviewIsland(
-            now: now,
-            store: store,
-            system: widget.system!,
-            weather: weather,
-            onClose: () => setMode(IslandMode.compact),
-            onHold: (v) {
-              holding = v;
-              if (!v && !pointerInside) hover(false);
-            },
-            onOpen: () => setMode(IslandMode.expanded),
-            onOpenTab: (tab) {
-              goTo(labels.indexOf(tab).clamp(0, labels.length - 1));
-              unawaited(setMode(IslandMode.expanded));
-            },
-            onFocusToggle: focusToggle,
-            onFocusSkip: () {
-              timerAction(store.data['timer'] as Map<String, dynamic>, settings, 'skip', DateTime.now().millisecondsSinceEpoch);
-              store.changed();
-            },
-          ),
-          ),
-          IslandMode.capture => QuickCapture(
-            key: ValueKey(captureKind),
-            kind: captureKind,
-            onSave: saveCapture,
-            onCancel: () => setMode(IslandMode.compact),
-          ),
-          IslandMode.expanded => workspace(context),
-        }),
-        ),
-      ),
+      // On the desktop the app's pages live inside the island, which grows around them.
+      builder: (context, child) => desktop
+          ? IslandShell(
+              mode: mode,
+              inset: inset,
+              onHover: hover,
+              onSettled: settled,
+              pill: CompactIsland(now: now, battery: battery, onOpen: () => setMode(IslandMode.expanded)),
+              card: (context) => PreviewIsland(
+                now: now,
+                store: store,
+                system: widget.system!,
+                weather: weather,
+                onClose: () => setMode(IslandMode.compact),
+                onHold: (v) {
+                  holding = v;
+                  if (!v && !pointerInside) hover(false);
+                },
+                onOpen: () => setMode(IslandMode.expanded),
+                onOpenTab: (tab) {
+                  goTo(labels.indexOf(tab).clamp(0, labels.length - 1));
+                  unawaited(setMode(IslandMode.expanded));
+                },
+                onFocusToggle: focusToggle,
+                onFocusSkip: () {
+                  timerAction(store.data['timer'] as Map<String, dynamic>, settings, 'skip', DateTime.now().millisecondsSinceEpoch);
+                  store.changed();
+                },
+              ),
+              capture: (context) => QuickCapture(
+                key: ValueKey(captureKind),
+                kind: captureKind,
+                onSave: saveCapture,
+                onCancel: () => setMode(IslandMode.compact),
+              ),
+              workspace: child!,
+            )
+          : DecoratedBox(decoration: const BoxDecoration(gradient: shellGradient), child: child),
+      home: Builder(builder: workspace),
     );
   }
-
-  bool get glass => desktop && (mode == IslandMode.compact || mode == IslandMode.preview);
 
   Widget workspace(BuildContext context) {
     final pages = [
@@ -499,6 +501,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
           SingleActivator(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i), control: true): () => goTo(i),
       },
       child: Focus(
+        focusNode: workspaceFocus,
         autofocus: true,
         child: Scaffold(
           body: SafeArea(
