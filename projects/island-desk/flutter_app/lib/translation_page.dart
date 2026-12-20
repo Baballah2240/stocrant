@@ -200,7 +200,7 @@ class _TranslationPageState extends State<TranslationPage> {
       radius: 99,
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: from ? clayInk : clayText)),
+      child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: from ? islandGreen : clayText)),
     ),
   );
   @override

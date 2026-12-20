@@ -676,7 +676,7 @@ class _QuickCaptureState extends State<QuickCapture> {
                 radius: 9,
                 width: 26,
                 height: 26,
-                child: Icon(widget.kind == 'task' ? Icons.check_rounded : widget.kind == 'note' ? Icons.sticky_note_2_rounded : Icons.bolt_rounded, size: 15, color: widget.kind == 'task' ? clayMintInk : clayInk),
+                child: Icon(widget.kind == 'task' ? Icons.check_rounded : widget.kind == 'note' ? Icons.sticky_note_2_rounded : Icons.bolt_rounded, size: 15, color: widget.kind == 'task' ? clayMintInk : islandGreen),
               ),
               const SizedBox(width: 10),
               Text(
@@ -810,7 +810,7 @@ class _SettingsPageState extends State<SettingsPage> {
           children: [
             Row(
               children: [
-                Clay(tone: ClayTone.selected, radius: 10, width: 30, height: 30, child: Icon(icon, size: 16, color: clayInk)),
+                Clay(tone: ClayTone.selected, radius: 10, width: 30, height: 30, child: Icon(icon, size: 16, color: islandGreen)),
                 const SizedBox(width: 10),
                 Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               ],

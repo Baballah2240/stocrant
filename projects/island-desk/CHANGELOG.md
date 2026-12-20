@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+
+- The workspace and quick capture match the hover card: navy-to-teal background, purple-green window edge, dark round buttons, and green for actions and selections.
+- Buttons and menus use the same font as the rest of the app.
+- Tasks and Tools no longer overflow on narrow screens.
+
 ## 0.22.0
 
 - The pill is smaller (240x36) and shows only the time, the day and the battery.

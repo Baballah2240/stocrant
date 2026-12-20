@@ -143,7 +143,7 @@ class _NotesPageState extends State<NotesPage> {
     children: [
       Text.rich(TextSpan(children: [
         const TextSpan(text: 'All notes', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-        TextSpan(text: '  $total', style: const TextStyle(fontSize: 11, color: Color(0xffb3a5c6))),
+        TextSpan(text: '  $total', style: const TextStyle(fontSize: 11, color: clayFaint)),
       ])),
       const SizedBox(height: 12),
       TextField(
@@ -151,9 +151,9 @@ class _NotesPageState extends State<NotesPage> {
         style: const TextStyle(fontSize: 12),
         decoration: const InputDecoration(
           hintText: 'Search notes',
-          prefixIcon: Icon(Icons.search_rounded, size: 16, color: Color(0xffb3a5c6)),
+          prefixIcon: Icon(Icons.search_rounded, size: 16, color: clayFaint),
           prefixIconConstraints: BoxConstraints(minWidth: 32),
-          fillColor: Color(0xff302840),
+          fillColor: clayWell,
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8)), borderSide: BorderSide.none),
           contentPadding: EdgeInsets.symmetric(vertical: 9),
         ),
@@ -164,7 +164,7 @@ class _NotesPageState extends State<NotesPage> {
         child: notes.isEmpty
             ? Padding(
                 padding: const EdgeInsets.only(top: 18),
-                child: Text(total == 0 ? 'Your next idea can start here.' : 'No notes match your search.', style: const TextStyle(color: Color(0xffb3a5c6), fontSize: 12)),
+                child: Text(total == 0 ? 'Your next idea can start here.' : 'No notes match your search.', style: const TextStyle(color: clayFaint, fontSize: 12)),
               )
             : ListView(
                 children: [
@@ -172,14 +172,14 @@ class _NotesPageState extends State<NotesPage> {
                     Appear(key: ValueKey(note['id']), index: i, child: Padding(
                       padding: const EdgeInsets.only(bottom: 5),
                       child: Material(
-                        color: note['id'] == selectedId ? const Color(0xff302840) : Colors.transparent,
+                        color: note['id'] == selectedId ? clayWell : Colors.transparent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(9),
-                          side: BorderSide(color: note['id'] == selectedId ? const Color(0xff534468) : Colors.transparent),
+                          side: BorderSide(color: note['id'] == selectedId ? selectedEdge : Colors.transparent),
                         ),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(9),
-                          hoverColor: const Color(0xff302840),
+                          hoverColor: clayWell,
                           onTap: () => select(note),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
@@ -202,10 +202,10 @@ class _NotesPageState extends State<NotesPage> {
                                 ),
                                 if ('${note['body']}'.trim().isNotEmpty) ...[
                                   const SizedBox(height: 5),
-                                  Text('${note['body']}'.trim().replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xffb3a5c6))),
+                                  Text('${note['body']}'.trim().replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: clayFaint)),
                                 ],
                                 const SizedBox(height: 6),
-                                Text(ago(note['updatedAt'] as num?), style: const TextStyle(fontSize: 10, color: Color(0xffb3a5c6))),
+                                Text(ago(note['updatedAt'] as num?), style: const TextStyle(fontSize: 10, color: clayFaint)),
                               ],
                             ),
                           ),
@@ -226,11 +226,11 @@ class _NotesPageState extends State<NotesPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.edit_note_rounded, size: 40, color: Color(0xffb7b2d5)),
+            Icon(Icons.edit_note_rounded, size: 40, color: clayLilac),
             SizedBox(height: 12),
             Text('Pick a note or start a new one', style: TextStyle(fontSize: 17)),
             SizedBox(height: 6),
-            Text('Notes save as you type and stay on this device.', style: TextStyle(color: Color(0xffb3a5c6), fontSize: 12)),
+            Text('Notes save as you type and stay on this device.', style: TextStyle(color: clayFaint, fontSize: 12)),
           ],
         ),
       );
@@ -252,7 +252,7 @@ class _NotesPageState extends State<NotesPage> {
                 },
                 icon: const Icon(Icons.arrow_back_rounded, size: 18),
               ),
-            const Text('NOTE', style: TextStyle(fontSize: 9, letterSpacing: 1.3, fontWeight: FontWeight.w600, color: Color(0xffb3a5c6))),
+            const Text('NOTE', style: TextStyle(fontSize: 9, letterSpacing: 1.3, fontWeight: FontWeight.w600, color: clayFaint)),
             const Spacer(),
             if (Platform.isWindows)
               IconButton(
@@ -288,11 +288,11 @@ class _NotesPageState extends State<NotesPage> {
           maxLength: 300,
           autofocus: '${note['title']}'.isEmpty && '${note['body']}'.isEmpty,
           textDirection: rtl ? TextDirection.rtl : null,
-          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w500, letterSpacing: -1, color: Color(0xfffcf4ff)),
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w500, letterSpacing: -1, color: clayText),
           decoration: const InputDecoration(
             counterText: '',
             hintText: 'Note title',
-            hintStyle: TextStyle(color: Color(0xffb3a5c6)),
+            hintStyle: TextStyle(color: clayFaint),
             filled: false,
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
@@ -309,7 +309,7 @@ class _NotesPageState extends State<NotesPage> {
             expands: true,
             textAlignVertical: TextAlignVertical.top,
             textDirection: rtl ? TextDirection.rtl : null,
-            style: const TextStyle(fontSize: 13, height: 1.9, color: Color(0xffd3c5e1)),
+            style: const TextStyle(fontSize: 13, height: 1.9, color: clayMuted),
             decoration: const InputDecoration(
               counterText: '',
               hintText: 'Write a note',
@@ -325,9 +325,9 @@ class _NotesPageState extends State<NotesPage> {
         const SizedBox(height: 8),
         Row(
           children: [
-            Text('Edited ${RegExp(r'^[A-Z][a-z]{2} ').hasMatch(ago(note['updatedAt'] as num?)) ? ago(note['updatedAt'] as num?) : ago(note['updatedAt'] as num?).toLowerCase()}', style: const TextStyle(fontSize: 10, color: Color(0xffb3a5c6))),
+            Text('Edited ${RegExp(r'^[A-Z][a-z]{2} ').hasMatch(ago(note['updatedAt'] as num?)) ? ago(note['updatedAt'] as num?) : ago(note['updatedAt'] as num?).toLowerCase()}', style: const TextStyle(fontSize: 10, color: clayFaint)),
             const Spacer(),
-            Text('$words words', style: const TextStyle(fontSize: 10, color: Color(0xffb3a5c6))),
+            Text('$words words', style: const TextStyle(fontSize: 10, color: clayFaint)),
           ],
         ),
       ],
@@ -480,8 +480,8 @@ class _TasksPageState extends State<TasksPage> {
       DropdownButton<String>(
         value: value,
         isDense: true,
-        style: const TextStyle(fontSize: 11, color: Color(0xffd3c5e1)),
-        dropdownColor: const Color(0xff302840),
+        style: const TextStyle(fontFamily: appFont, fontSize: 11, color: clayMuted),
+        dropdownColor: clayWell,
         underline: const SizedBox.shrink(),
         items: [
           for (final p in priorities)
@@ -494,8 +494,8 @@ class _TasksPageState extends State<TasksPage> {
       DropdownButton<String>(
         value: value,
         isDense: true,
-        style: const TextStyle(fontSize: 11, color: Color(0xffd3c5e1)),
-        dropdownColor: const Color(0xff302840),
+        style: const TextStyle(fontFamily: appFont, fontSize: 11, color: clayMuted),
+        dropdownColor: clayWell,
         underline: const SizedBox.shrink(),
         items: [
           const DropdownMenuItem(value: '', child: Text('No repeat')),
@@ -600,8 +600,8 @@ class _TasksPageState extends State<TasksPage> {
     final all = store.rows('tasks'), today = localDate();
     final tasks = visibleTasks(all, filter, today);
     final open = all.where((t) => t['done'] != true).length;
-    const small = TextStyle(fontSize: 11, color: Color(0xffd3c5e1));
-    Color priorityColor(Object? p) => p == 'high' ? const Color(0xffd59785) : p == 'low' ? const Color(0xffb3a5c6) : const Color(0xffb3a5c6);
+    const small = TextStyle(fontSize: 11, color: clayMuted);
+    Color priorityColor(Object? p) => p == 'high' ? const Color(0xffd59785) : clayFaint;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -610,21 +610,23 @@ class _TasksPageState extends State<TasksPage> {
             const Expanded(child: Text('Task list', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, letterSpacing: -.5))),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(color: const Color(0xff302840), border: Border.all(color: const Color(0x40a597bf)), borderRadius: BorderRadius.circular(20)),
-              child: Text('${all.length - open} complete · $open to go', style: const TextStyle(fontSize: 11, color: Color(0xffd3c5e1))),
+              decoration: BoxDecoration(color: clayWell, border: Border.all(color: deskLine), borderRadius: BorderRadius.circular(20)),
+              child: Text('${all.length - open} complete · $open to go', style: const TextStyle(fontSize: 11, color: clayMuted)),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        Row(
+        Wrap(
+          runSpacing: 5,
           children: [
             for (final (value, label) in const [('today', 'Today'), ('all', 'All tasks'), ('done', 'Completed')])
               Padding(
                 padding: const EdgeInsets.only(right: 5),
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    backgroundColor: filter == value ? const Color(0xff534468) : null,
-                    foregroundColor: filter == value ? deskLavender : const Color(0xffb3a5c6),
+                    backgroundColor: filter == value ? selectedFill : null,
+                    foregroundColor: filter == value ? islandGreen : clayFaint,
+                    side: BorderSide(color: filter == value ? selectedEdge : Colors.transparent),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     minimumSize: Size.zero,
                   ),
@@ -646,7 +648,7 @@ class _TasksPageState extends State<TasksPage> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.add_rounded, size: 18, color: Color(0xffb3a5c6)),
+                  const Icon(Icons.add_rounded, size: 18, color: clayFaint),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
@@ -672,7 +674,7 @@ class _TasksPageState extends State<TasksPage> {
                   ),
                 ],
               ),
-              const Divider(color: Color(0xff534468)),
+              const Divider(color: deskRaised),
               DefaultTextStyle.merge(
                 style: small,
                 child: Wrap(
@@ -702,11 +704,11 @@ class _TasksPageState extends State<TasksPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.check_box_outlined, size: 36, color: Color(0xffb7b2d5)),
+                      const Icon(Icons.check_box_outlined, size: 36, color: clayLilac),
                       const SizedBox(height: 10),
                       Text(filter == 'done' ? 'No completed tasks' : 'No tasks in this view', style: const TextStyle(fontSize: 17)),
                       const SizedBox(height: 6),
-                      Text(filter == 'done' ? 'Your completed tasks will collect here.' : 'Add a task or choose a different filter.', style: const TextStyle(color: Color(0xffb3a5c6), fontSize: 12)),
+                      Text(filter == 'done' ? 'Your completed tasks will collect here.' : 'Add a task or choose a different filter.', style: const TextStyle(color: clayFaint, fontSize: 12)),
                     ],
                   ),
                 )
@@ -717,10 +719,10 @@ class _TasksPageState extends State<TasksPage> {
                     final late = !done && due.isNotEmpty && due.compareTo(today) < 0;
                     final repeat = task['repeat'], remind = '${task['reminderAt'] ?? ''}';
                     return Appear(key: ValueKey(task['id']), index: i, child: Container(
-                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0x40a597bf)))),
+                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: deskLine))),
                       child: InkWell(
                         onTap: () => edit(task),
-                        hoverColor: const Color(0xff302840),
+                        hoverColor: clayWell,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 11),
                           child: Row(
@@ -736,10 +738,10 @@ class _TasksPageState extends State<TasksPage> {
                                     height: 18,
                                     decoration: BoxDecoration(
                                       color: done ? clayMint : null,
-                                      border: Border.all(color: done ? const Color(0xff8bb69a) : const Color(0xffb3a5c6)),
+                                      border: Border.all(color: done ? clayMint : clayFaint),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: done ? const Icon(Icons.check_rounded, size: 13, color: Color(0xff302840)) : null,
+                                    child: done ? const Icon(Icons.check_rounded, size: 13, color: clayWell) : null,
                                   ),
                                 ),
                               ),
@@ -747,14 +749,14 @@ class _TasksPageState extends State<TasksPage> {
                               Expanded(
                                 child: Text(
                                   '${task['text']}',
-                                  style: TextStyle(fontSize: 13, height: 1.5, color: done ? const Color(0xffb3a5c6) : null, decoration: done ? TextDecoration.lineThrough : null),
+                                  style: TextStyle(fontSize: 13, height: 1.5, color: done ? clayFaint : null, decoration: done ? TextDecoration.lineThrough : null),
                                 ),
                               ),
-                              if (remind.isNotEmpty) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.notifications_none_rounded, size: 14, color: Color(0xffb3a5c6))),
+                              if (remind.isNotEmpty) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.notifications_none_rounded, size: 14, color: clayFaint)),
                               if (repeat is String && repeatLabels.containsKey(repeat))
                                 Padding(
                                   padding: const EdgeInsets.only(left: 8),
-                                  child: Tooltip(message: 'Repeats ${repeatLabels[repeat]!.toLowerCase()}', child: const Icon(Icons.repeat_rounded, size: 14, color: Color(0xffb3a5c6))),
+                                  child: Tooltip(message: 'Repeats ${repeatLabels[repeat]!.toLowerCase()}', child: const Icon(Icons.repeat_rounded, size: 14, color: clayFaint)),
                                 ),
                               SizedBox(
                                 width: 72,
@@ -772,7 +774,7 @@ class _TasksPageState extends State<TasksPage> {
                                 child: Text(
                                   due.isEmpty ? '' : due == today ? 'Today' : dueLabel(due),
                                   textAlign: TextAlign.right,
-                                  style: TextStyle(fontSize: 10, color: late ? const Color(0xffe9a68f) : const Color(0xffb3a5c6)),
+                                  style: TextStyle(fontSize: 10, color: late ? const Color(0xffe9a68f) : clayFaint),
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -864,7 +866,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
     final calculator = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('EXPRESSION', style: TextStyle(fontSize: 9, letterSpacing: 1.7, fontWeight: FontWeight.w600, color: Color(0xffb3a5c6))),
+        const Text('EXPRESSION', style: TextStyle(fontSize: 9, letterSpacing: 1.7, fontWeight: FontWeight.w600, color: clayFaint)),
         const SizedBox(height: 10),
         TextField(
           controller: input,
@@ -872,7 +874,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
           autofocus: true,
           maxLength: 500,
           textAlign: TextAlign.right,
-          style: const TextStyle(fontSize: 15, color: Color(0xffd3c5e1)),
+          style: const TextStyle(fontSize: 15, color: clayMuted),
           decoration: const InputDecoration(
             counterText: '',
             hintText: 'Type a calculation…',
@@ -958,10 +960,10 @@ class _CalculatorPageState extends State<CalculatorPage> {
         ),
         Expanded(
           child: history.isEmpty
-              ? const Padding(padding: EdgeInsets.only(top: 20), child: Text('No calculations yet.', style: TextStyle(color: Color(0xffb3a5c6), fontSize: 12)))
+              ? const Padding(padding: EdgeInsets.only(top: 20), child: Text('No calculations yet.', style: TextStyle(color: clayFaint, fontSize: 12)))
               : ListView.separated(
                   itemCount: history.length,
-                  separatorBuilder: (_, _) => const Divider(color: Color(0xff534468)),
+                  separatorBuilder: (_, _) => const Divider(color: deskRaised),
                   itemBuilder: (context, i) {
                     final row = history[i];
                     return Appear(key: ValueKey(row['id']), index: i, child: Row(
@@ -982,9 +984,9 @@ class _CalculatorPageState extends State<CalculatorPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('${row['expression']}', style: const TextStyle(fontSize: 11, color: Color(0xffb3a5c6))),
+                                  Text('${row['expression']}', style: const TextStyle(fontSize: 11, color: clayFaint)),
                                   const SizedBox(height: 4),
-                                  Text('= ${row['result']}', style: const TextStyle(fontSize: 17, color: Color(0xfffcf4ff), letterSpacing: -.5)),
+                                  Text('= ${row['result']}', style: const TextStyle(fontSize: 17, color: clayText, letterSpacing: -.5)),
                                 ],
                               ),
                             ),
@@ -1083,7 +1085,7 @@ class _FocusPageState extends State<FocusPage> with SingleTickerProviderStateMix
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               boxShadow: [
-                BoxShadow(color: const Color(0x75140e2c), blurRadius: 30, offset: const Offset(0, 14)),
+                BoxShadow(color: const Color(0x4d000010), blurRadius: 30, offset: const Offset(0, 14)),
                 if (running) BoxShadow(color: clayMint.withValues(alpha: .10 + .16 * breath.value), blurRadius: 30 + 18 * breath.value, spreadRadius: 2),
               ],
             ),
@@ -1239,7 +1241,7 @@ class _RingPainter extends CustomPainter {
     canvas.drawArc(ring, 0, 6.283, false, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 9
-      ..color = const Color(0x55201232));
+      ..color = const Color(0x66060914));
     if (value <= 0) return;
     canvas.drawArc(ring, -1.5708, 6.283 * value, false, Paint()
       ..style = PaintingStyle.stroke
@@ -1305,18 +1307,19 @@ class _ToolsPageState extends State<ToolsPage> {
     tone: ClayTone.control,
     radius: 12,
     padding: const EdgeInsets.symmetric(horizontal: 12),
-    child: DropdownButtonHideUnderline(
+    child: LayoutBuilder(builder: (context, size) => DropdownButtonHideUnderline(
       child: DropdownButton<String>(
         value: current,
         isDense: true,
+        isExpanded: size.maxWidth < 180, // narrow columns: fit the space and shorten the label
         borderRadius: BorderRadius.circular(14),
-        dropdownColor: const Color(0xff484062),
-        style: const TextStyle(fontSize: 12, color: clayText, fontWeight: FontWeight.w600),
+        dropdownColor: deskRaised,
+        style: const TextStyle(fontFamily: appFont, fontSize: 12, color: clayText, fontWeight: FontWeight.w600),
         padding: const EdgeInsets.symmetric(vertical: 8),
-        items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i))],
+        items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i, maxLines: 1, overflow: TextOverflow.ellipsis))],
         onChanged: (v) => v == null ? null : onChanged(v),
       ),
-    ),
+    )),
   );
 
   Widget convert() {
@@ -1327,10 +1330,12 @@ class _ToolsPageState extends State<ToolsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 14,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             const Text('What are we converting?', style: TextStyle(fontSize: 12, color: clayMuted)),
-            const SizedBox(width: 14),
             dropdown(group, unitGroups.keys.toList(), (v) => setState(() {
               group = v;
               final u = unitGroups[v]!.keys.toList();

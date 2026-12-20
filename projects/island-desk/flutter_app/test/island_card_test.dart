@@ -37,7 +37,7 @@ class FakeSystem extends WindowsSystem {
 void main() {
   setUpAll(() async {
     for (final (env, families) in [
-      ('ISLAND_FONT_FILE', ['Roboto', 'Segoe UI']),
+      ('ISLAND_FONT_FILE', ['Roboto', 'Segoe UI', 'Segoe UI Variable Display']),
       ('ISLAND_ICON_FILE', ['MaterialIcons']),
     ]) {
       final path = Platform.environment[env];

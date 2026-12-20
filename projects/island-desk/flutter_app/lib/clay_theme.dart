@@ -2,47 +2,43 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Clay palette, from the desktop island's tokens (src/tokens.css): violet clay surfaces with
-/// soft highlights and shadows, mint for actions, lilac for selection, peach for warmth.
-const clayBase = Color(0xff27223f);
-const clayMint = Color(0xffb6ebd4);
-const clayMuted = Color(0xffd3c5e1);
-const clayText = Color(0xfffcf4ff);
-const clayInk = Color(0xff2a1c3d);
-const clayMintInk = Color(0xff16372c);
-const clayLilac = Color(0xffdac7ff);
-const clayPeach = Color(0xffffcdb8);
-const clayDanger = Color(0xffffbcb5);
-const clayWell = Color(0xff302840);
-const clayEdge = Color(0x64a597bf);
-const clayFaint = Color(0xffb3a5c6); // quieter text
-// The floating island: black at rest, navy to teal with a purple-green rim when open.
+/// One palette for the floating island and the workspace: navy to teal surfaces, dark controls,
+/// green for actions and selection, purple as the second accent.
+const appFont = 'Segoe UI Variable Display';
 const islandGreen = Color(0xff86efac);
 const islandPurple = Color(0xff8b7cf6);
 const islandMuted = Color(0xffb6bccb);
-const clayFocus = Color(0xfff2d49f);
-
-// Names used by older code.
-const deskBackground = clayBase;
-const deskPanel = clayWell;
-const deskRaised = Color(0xff3c3355);
-const deskBorder = clayEdge;
-const deskLine = Color(0x40a597bf);
-const deskText = clayText;
+const clayBase = Color(0xff151a30);
+const clayMint = islandGreen;
+const clayMuted = islandMuted;
+const clayText = Color(0xfff5f7ff);
+const clayMintInk = Color(0xff0d2b1b);
+const clayLilac = Color(0xffbdb3ff);
+const clayDanger = Color(0xffffb4ab);
+const clayWell = Color(0xff10142a);
+const clayEdge = Color(0x29ffffff);
+const clayFaint = Color(0xff9ba3b7); // quieter text
+const deskRaised = Color(0xff262c44);
+const deskLine = Color(0x1fffffff);
 const deskSoft = clayMuted;
 const deskLavender = clayLilac;
+const selectedFill = Color(0xff24483f);
+const selectedEdge = Color(0xb386efac);
 
-const shellGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xff4e426d), Color(0xff302849)], stops: [0, .72]);
+/// Shared by the hover card and the workspace window.
+const islandColors = [Color(0xff111528), Color(0xff1f294b), Color(0xff24483f)];
+const islandStops = [0.0, .55, 1.0];
+const shellGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: islandColors, stops: islandStops);
 
-/// The clay surfaces. Each is a gradient plus the light it catches on top and the shadow it casts.
+/// The surfaces. Each is a gradient plus the light it catches on top and the shadow it casts.
 enum ClayTone {
-  card([Color(0xff534468), Color(0xff3c3355)], clayText),
-  control([Color(0xff65547f), Color(0xff484062)], clayText),
-  alt([Color(0xff45635e), Color(0xff304943)], clayText),
-  selected([Color(0xffd8c4ff), Color(0xffb49ae7)], clayInk),
-  action([Color(0xffd4ffe9), Color(0xffa4dac3)], clayMintInk),
-  peach([Color(0xffffe2d2), Color(0xffe8ad9b)], Color(0xff4a2618)),
-  well([Color(0xff2b2440), Color(0xff332b48)], clayText);
+  card([Color(0xff1b2140), Color(0xff1a2a3c)], clayText),
+  control([Color(0xff262a3a), Color(0xff20222c)], clayText),
+  alt([Color(0xff234640), Color(0xff1b3436)], clayText),
+  selected([Color(0xff2c5549), selectedFill], islandGreen),
+  action([Color(0xffa5f5c2), Color(0xff74e09c)], clayMintInk),
+  peach([Color(0xffffd9c2), Color(0xfff0ab8f)], Color(0xff4a2618)),
+  well([clayWell, Color(0xff131a30)], clayText);
 
   const ClayTone(this.colors, this.ink);
   final List<Color> colors;
@@ -62,7 +58,7 @@ abstract final class Motion {
 }
 
 List<BoxShadow> clayShadow({bool deep = false, bool lifted = false}) => [
-  BoxShadow(color: const Color(0x75140e2c), blurRadius: deep ? 26 : (lifted ? 14 : 8), offset: Offset(0, deep ? 12 : (lifted ? 7 : 4))),
+  BoxShadow(color: const Color(0x4d000010), blurRadius: deep ? 26 : (lifted ? 14 : 8), offset: Offset(0, deep ? 12 : (lifted ? 7 : 4))),
 ];
 
 /// A clay surface: gradient body, a light lip on top and a soft shade underneath.
@@ -88,7 +84,7 @@ class Clay extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: r,
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: tone.colors, stops: const [0, .7]),
-        border: Border.all(color: well ? const Color(0x30a597bf) : clayEdge),
+        border: Border.all(color: tone == ClayTone.selected ? selectedEdge : clayEdge),
         boxShadow: well ? null : clayShadow(deep: deep, lifted: lifted),
       ),
       // Inner light and shade: a lip along the top edge, shade at the bottom (or the reverse for a recessed well).
@@ -98,8 +94,8 @@ class Clay extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: well
-              ? const [Color(0x40201232), Color(0x00201232), Color(0x10fff0ff)]
-              : const [Color(0x30fff0ff), Color(0x00fff0ff), Color(0x2a201232)],
+              ? const [Color(0x33000008), Color(0x00000008), Color(0x08ffffff)]
+              : const [Color(0x12ffffff), Color(0x00ffffff), Color(0x14000008)],
           stops: const [0, .35, 1],
         ),
       ),
@@ -117,7 +113,7 @@ class ClayButton extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final String? tooltip;
   final double? width, height;
-  const ClayButton({super.key, required this.child, this.onTap, this.tone = ClayTone.control, this.radius = 14, this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10), this.tooltip, this.width, this.height});
+  const ClayButton({super.key, required this.child, this.onTap, this.tone = ClayTone.control, this.radius = 99, this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10), this.tooltip, this.width, this.height});
 
   @override
   State<ClayButton> createState() => _ClayButtonState();
@@ -179,7 +175,7 @@ class ClaySegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Clay(
     tone: ClayTone.well,
-    radius: 14,
+    radius: 99,
     padding: const EdgeInsets.all(4),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -196,13 +192,13 @@ class ClaySegmented<T> extends StatelessWidget {
                   curve: Motion.spring,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(99),
                     gradient: v == value ? LinearGradient(colors: ClayTone.selected.colors, begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
                     boxShadow: v == value ? clayShadow() : null,
                   ),
                   child: AnimatedDefaultTextStyle(
                     duration: Motion.of(Motion.fast),
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: v == value ? clayInk : clayMuted, fontFamily: 'Segoe UI Variable Display'),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: v == value ? islandGreen : clayMuted, fontFamily: appFont),
                     child: Text(label),
                   ),
                 ),
@@ -279,25 +275,25 @@ class RollingText extends StatelessWidget {
 
 const _fieldBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(14)),
-  borderSide: BorderSide(color: Color(0x30a597bf)),
+  borderSide: BorderSide(color: clayEdge),
 );
 
 final clayTheme = ThemeData(
-  fontFamily: 'Segoe UI Variable Display',
+  fontFamily: appFont,
   fontFamilyFallback: const ['Segoe UI', 'Arial'],
   colorScheme: const ColorScheme.dark(
     primary: clayMint,
     onPrimary: clayMintInk,
     secondary: clayLilac,
-    onSecondary: clayInk,
-    secondaryContainer: Color(0xff65547f),
+    onSecondary: clayBase,
+    secondaryContainer: deskRaised,
     onSecondaryContainer: clayText,
-    surface: Color(0xff3c3355),
+    surface: Color(0xff1b2140),
     onSurface: clayText,
     onSurfaceVariant: clayMuted,
-    surfaceContainerHighest: Color(0xff484062),
+    surfaceContainerHighest: deskRaised,
     outline: clayEdge,
-    outlineVariant: Color(0x40a597bf),
+    outlineVariant: deskLine,
     error: clayDanger,
   ),
   scaffoldBackgroundColor: Colors.transparent,
@@ -314,13 +310,13 @@ final clayTheme = ThemeData(
   }),
   appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, foregroundColor: clayText, surfaceTintColor: Colors.transparent, elevation: 0),
   dialogTheme: const DialogThemeData(
-    backgroundColor: Color(0xff3c3355),
+    backgroundColor: Color(0xff1b2140),
     surfaceTintColor: Colors.transparent,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(24)), side: BorderSide(color: clayEdge)),
   ),
   snackBarTheme: const SnackBarThemeData(
     behavior: SnackBarBehavior.floating,
-    backgroundColor: Color(0xff45635e),
+    backgroundColor: selectedFill,
     contentTextStyle: TextStyle(color: clayText, fontSize: 12),
     actionTextColor: clayMint,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16)), side: BorderSide(color: clayEdge)),
@@ -330,53 +326,53 @@ final clayTheme = ThemeData(
     fillColor: clayWell,
     isDense: true,
     contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    hintStyle: TextStyle(color: Color(0xff9d8fb2)),
+    hintStyle: TextStyle(color: clayFaint),
     labelStyle: TextStyle(color: clayMuted),
     border: _fieldBorder,
     enabledBorder: _fieldBorder,
-    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)), borderSide: BorderSide(color: clayFocus, width: 1.5)),
+    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)), borderSide: BorderSide(color: islandGreen, width: 1.5)),
   ),
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
       backgroundColor: clayMint,
       foregroundColor: clayMintInk,
       elevation: 3,
-      shadowColor: const Color(0xff140e2c),
-      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+      shadowColor: const Color(0xff000010),
+      textStyle: const TextStyle(fontFamily: appFont, fontWeight: FontWeight.w700, fontSize: 12),
       minimumSize: const Size(40, 40),
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: const StadiumBorder(),
     ),
   ),
   outlinedButtonTheme: OutlinedButtonThemeData(
     style: OutlinedButton.styleFrom(
-      backgroundColor: const Color(0xff534468),
+      backgroundColor: const Color(0xff20222c),
       foregroundColor: clayText,
-      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      textStyle: const TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600),
       minimumSize: const Size(40, 40),
       side: const BorderSide(color: clayEdge),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: const StadiumBorder(),
     ),
   ),
   textButtonTheme: TextButtonThemeData(
     style: TextButton.styleFrom(
       foregroundColor: clayMuted,
-      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600),
+      shape: const StadiumBorder(),
     ),
   ),
   iconButtonTheme: IconButtonThemeData(
-    style: IconButton.styleFrom(foregroundColor: clayMuted, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+    style: IconButton.styleFrom(foregroundColor: clayMuted, shape: const StadiumBorder()),
   ),
   segmentedButtonTheme: SegmentedButtonThemeData(
     style: SegmentedButton.styleFrom(
       backgroundColor: clayWell,
-      selectedBackgroundColor: clayLilac,
-      selectedForegroundColor: clayInk,
+      selectedBackgroundColor: selectedFill,
+      selectedForegroundColor: islandGreen,
       foregroundColor: clayMuted,
       side: const BorderSide(color: clayEdge),
-      textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      textStyle: const TextStyle(fontFamily: appFont, fontSize: 11, fontWeight: FontWeight.w600),
+      shape: const StadiumBorder(),
     ),
   ),
   checkboxTheme: CheckboxThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)), side: const BorderSide(color: clayMuted)),
@@ -387,7 +383,7 @@ final clayTheme = ThemeData(
     trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? clayMint : clayWell),
   ),
   tooltipTheme: const TooltipThemeData(
-    decoration: BoxDecoration(color: Color(0xff65547f), borderRadius: BorderRadius.all(Radius.circular(10))),
+    decoration: BoxDecoration(color: deskRaised, borderRadius: BorderRadius.all(Radius.circular(10))),
     textStyle: TextStyle(color: clayText, fontSize: 11),
   ),
 );
@@ -442,8 +438,8 @@ class _LiquidGlassState extends State<LiquidGlass> {
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    colors: widget.open ? const [Color(0xff111528), Color(0xff1f294b), Color(0xff24483f)] : const [Colors.black, Colors.black, Colors.black],
-                    stops: const [0, .55, 1],
+                    colors: widget.open ? islandColors : const [Colors.black, Colors.black, Colors.black],
+                    stops: islandStops,
                   ),
                 ),
               ),
@@ -493,6 +489,14 @@ class _LiquidGlassState extends State<LiquidGlass> {
       },
     ),
   );
+}
+
+/// The purple-to-green edge of the open island, for the workspace window.
+class IslandRim extends StatelessWidget {
+  final Widget child;
+  const IslandRim({super.key, required this.child});
+  @override
+  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _RimPainter(BorderRadius.circular(8), true), child: child);
 }
 
 class _RimPainter extends CustomPainter {
@@ -562,7 +566,7 @@ class ClaySwitch extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: value ? [const Color(0xff2f5a4c), const Color(0xff3f7563)] : [const Color(0xff251f36), clayWell],
+                  colors: value ? [const Color(0xff2b5c48), const Color(0xff3a7a5f)] : [clayWell, clayWell],
                 ),
                 border: Border.all(color: clayEdge),
               ),
@@ -570,7 +574,7 @@ class ClaySwitch extends StatelessWidget {
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 duration: Motion.of(Motion.open),
                 curve: Motion.spring,
-                child: Clay(tone: value ? ClayTone.action : ClayTone.selected, radius: 99, width: 20, height: 20),
+                child: Clay(tone: value ? ClayTone.action : ClayTone.control, radius: 99, width: 20, height: 20),
               ),
             ),
           ),
