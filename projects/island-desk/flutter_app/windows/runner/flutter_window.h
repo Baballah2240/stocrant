@@ -52,14 +52,11 @@ class FlutterWindow : public Win32Window {
   void AddTray();
   void ShowTrayMenu();
   void Place(const std::string& mode, int offset_y);
-  // Liquid-glass island: acrylic backdrop, rounded region, and a smooth pill <-> card morph.
+  // Liquid-glass island: see-through window, cut to the pill while it rests.
   bool glass_ = false;
   std::string glass_mode_;
-  RECT morph_from_{}, morph_to_{};
-  ULONGLONG morph_started_ = 0;
   void ApplyGlass(bool glass);
   void ShapeWindow(int width, int height);
-  void MorphStep();
   // The app in use before the island was hovered.
   HWND last_app_ = nullptr;
   HWINEVENTHOOK foreground_hook_ = nullptr;

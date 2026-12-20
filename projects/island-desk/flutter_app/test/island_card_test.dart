@@ -68,7 +68,7 @@ void main() {
     home: Center(
       child: RepaintBoundary(
         key: const Key('shot'),
-        child: SizedBox(width: width, height: height, child: LiquidGlass(radius: 28, open: open, child: child)),
+        child: SizedBox(width: width, height: height, child: LiquidGlass(radius: 28, open: open ? 1 : 0, child: child)),
       ),
     ),
   );
@@ -78,6 +78,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widgetList<Text>(find.byType(Text)).map((t) => t.data), ['10:59 PM', 'Wed, Dec 30', '⚡100%']);
     await shot(tester, 'pill');
+  });
+
+  testWidgets('the island grows on hover, can reverse midway without a jump, and reports when closed', (tester) async {
+    var open = false, closed = 0;
+    late StateSetter update;
+    await tester.pumpWidget(MaterialApp(
+      theme: clayTheme,
+      home: StatefulBuilder(builder: (context, setState) {
+        update = setState;
+        return IslandShell(
+          open: open,
+          onHover: (inside) => setState(() => open = inside),
+          onClosed: () => closed++,
+          pill: const Text('pill'),
+          card: (_) => const Text('card'),
+        );
+      }),
+    ));
+    double width() => tester.getSize(find.byType(LiquidGlass)).width;
+    expect(width(), 240);
+    expect(find.text('card'), findsNothing);
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(10, 400));
+    await mouse.moveTo(const Offset(400, 18));
+    await tester.pump();
+    var last = width(), biggest = 0.0;
+    void step() {
+      biggest = biggest > (width() - last).abs() ? biggest : (width() - last).abs();
+      last = width();
+    }
+
+    for (var i = 0; i < 9; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      step();
+    }
+    expect(last, inExclusiveRange(300, 530));
+    await mouse.moveTo(const Offset(10, 400)); // leave halfway
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      step();
+    }
+    expect(biggest, lessThan(40)); // no jump in any frame
+    await tester.pumpAndSettle();
+    expect(width(), 240);
+    expect(closed, 1);
+    expect(find.text('card'), findsNothing);
+    update(() => open = true);
+    await tester.pumpAndSettle();
+    expect(width(), 540);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('hover card pages fit and their controls work', (tester) async {

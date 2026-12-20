@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import 'clay_theme.dart';
@@ -116,6 +117,105 @@ class CompactIsland extends StatelessWidget {
   );
 }
 
+/// The floating island. One spring drives its size, corners, colours and content on every screen
+/// refresh, and can turn round midway without a jump. The window around it is see-through.
+class IslandShell extends StatefulWidget {
+  static const pillSize = Size(240, 36), cardSize = Size(540, 152);
+  final bool open;
+  final Widget pill;
+  final WidgetBuilder card;
+  final ValueChanged<bool> onHover;
+
+  /// Called when the island has finished shrinking back to the pill.
+  final VoidCallback onClosed;
+  const IslandShell({super.key, required this.open, required this.pill, required this.card, required this.onHover, required this.onClosed});
+  @override
+  State<IslandShell> createState() => _IslandShellState();
+}
+
+class _IslandShellState extends State<IslandShell> with SingleTickerProviderStateMixin {
+  // Critically damped: starts and ends gently, with no bounce.
+  static final _spring = SpringDescription.withDampingRatio(mass: 1, stiffness: 260);
+  late final AnimationController motion = AnimationController.unbounded(vsync: this, value: widget.open ? 1 : 0);
+
+  @override
+  void didUpdateWidget(IslandShell old) {
+    super.didUpdateWidget(old);
+    if (widget.open == old.open) return;
+    final target = widget.open ? 1.0 : 0.0;
+    void done() {
+      if (!mounted) return;
+      motion.value = target;
+      setState(() {}); // drops the hidden card
+      if (!widget.open) widget.onClosed();
+    }
+
+    if (Motion.reduced) {
+      motion.value = target;
+      WidgetsBinding.instance.addPostFrameCallback((_) => done());
+    } else {
+      // A reversed spring never completes this future, so only the last move reports.
+      motion.animateWith(SpringSimulation(_spring, motion.value, target, motion.velocity)).then((_) => done());
+    }
+  }
+
+  @override
+  void dispose() {
+    motion.dispose();
+    super.dispose();
+  }
+
+  /// Content is laid out once at its final size; the growing shape only reveals it.
+  Widget content(Size size, bool active, Widget child) => IgnorePointer(
+    ignoring: !active,
+    child: OverflowBox(
+      alignment: Alignment.topCenter,
+      minWidth: size.width,
+      maxWidth: size.width,
+      minHeight: size.height,
+      maxHeight: size.height,
+      child: RepaintBoundary(child: child),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final pill = content(IslandShell.pillSize, !widget.open, widget.pill);
+    final card = widget.open || motion.value > 0 ? content(IslandShell.cardSize, widget.open, widget.card(context)) : null;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: AnimatedBuilder(
+        animation: motion,
+        builder: (context, _) {
+          final t = motion.value.clamp(0.0, 1.0);
+          return SizedBox.fromSize(
+            size: Size.lerp(IslandShell.pillSize, IslandShell.cardSize, t),
+            child: MouseRegion(
+              onEnter: (_) => widget.onHover(true),
+              onExit: (_) => widget.onHover(false),
+              child: LiquidGlass(
+                radius: 18 + 10 * t,
+                open: t,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Opacity(opacity: (1 - t / .3).clamp(0, 1), child: pill),
+                    if (card != null)
+                      Opacity(
+                        opacity: Curves.easeInOut.transform(((t - .2) / .7).clamp(0, 1)),
+                        child: Transform.scale(scale: .95 + .05 * t, alignment: Alignment.topCenter, child: card),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// A round dark button on the hover card; mint when it is the open page or switched on.
 class IslandButton extends StatelessWidget {
   final IconData icon;
@@ -189,8 +289,11 @@ class _PreviewIslandState extends State<PreviewIsland> {
       ? 'focus'
       : 'today';
   Stats? stats;
-  int? brightness, volume;
-  bool? night;
+  static int? lastBrightness, lastVolume;
+  static bool? lastNight;
+  int? brightness = lastBrightness, volume = lastVolume;
+  bool? night = lastNight;
+  Timer? details;
   int? mutedFrom;
   ForegroundApp? app;
   String error = '';
@@ -201,8 +304,11 @@ class _PreviewIslandState extends State<PreviewIsland> {
   void initState() {
     super.initState();
     ForegroundApp.current().then((v) => mounted ? setState(() => app = v) : null);
-    widget.system.brightness().then((v) => mounted ? setState(() => brightness = v) : null);
-    widget.system.nightLight().then((v) => mounted ? setState(() => night = v) : null);
+    // These start helper processes; wait until the card has finished opening so it stays smooth.
+    details = Timer(const Duration(milliseconds: 500), () {
+      widget.system.brightness().then((v) => mounted ? setState(() => brightness = v) : null);
+      widget.system.nightLight().then((v) => mounted ? setState(() => night = v) : null);
+    });
     widget.system.volume().then((v) => mounted ? setState(() => volume = v) : null);
   }
 
@@ -233,6 +339,10 @@ class _PreviewIslandState extends State<PreviewIsland> {
 
   @override
   void dispose() {
+    details?.cancel();
+    lastBrightness = brightness;
+    lastVolume = volume;
+    lastNight = night;
     widget.system.watchStats(false, (_) {});
     super.dispose();
   }

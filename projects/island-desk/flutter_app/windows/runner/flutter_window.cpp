@@ -528,7 +528,9 @@ void FlutterWindow::ShowTrayMenu() {
 }
 
 namespace {
-constexpr UINT_PTR kMorphTimer = 42;
+// The island's window always has the open card's size; Flutter animates the shape inside it, in step
+// with the display. At rest only the pill is part of the window, so clicks beside it pass through.
+constexpr int kCardWidth = 540, kCardHeight = 152, kPillWidth = 240, kPillHeight = 36;
 }  // namespace
 
 void FlutterWindow::ApplyGlass(bool glass) {
@@ -545,8 +547,12 @@ void FlutterWindow::ApplyGlass(bool glass) {
 void FlutterWindow::ShapeWindow(int width, int height) {
   HWND hwnd = GetHandle();
   if (!glass_) { SetWindowRgn(hwnd, nullptr, TRUE); return; }
-  const int radius = (std::min)(height, MulDiv(56, GetDpiForWindow(hwnd), 96));
-  SetWindowRgn(hwnd, CreateRoundRectRgn(0, 0, width + 1, height + 1, radius, radius), TRUE);
+  if (glass_mode_ == "preview") { SetWindowRgn(hwnd, CreateRectRgn(0, 0, width, height), TRUE); return; }
+  const UINT dpi = GetDpiForWindow(hwnd);
+  // A hair larger than the pill, so Flutter's smooth edge is never cut.
+  const int pad = 2, w = MulDiv(kPillWidth, dpi, 96) + 2 * pad, h = MulDiv(kPillHeight, dpi, 96) + pad;
+  const int left = (width - w) / 2;
+  SetWindowRgn(hwnd, CreateRoundRectRgn(left, -pad, left + w + 1, h + 1, h + pad, h + pad), TRUE);
 }
 
 void FlutterWindow::Place(const std::string& mode, int offset_y) {
@@ -560,49 +566,23 @@ void FlutterWindow::Place(const std::string& mode, int offset_y) {
   const UINT dpi = GetDpiForWindow(hwnd);
   const auto scale = [dpi](int value) { return MulDiv(value, dpi, 96); };
   int width = 1000, height = 720;
-  if (mode == "compact") { width = 240; height = 36; }
-  else if (mode == "preview") { width = 540; height = 152; }
+  if (mode == "compact" || mode == "preview") { width = kCardWidth; height = kCardHeight; }
   else if (mode == "capture") { width = 560; height = 150; }
   width = (std::min)(scale(width), static_cast<int>(area.right - area.left));
   height = (std::min)(scale(height), static_cast<int>(area.bottom - area.top));
   const int x = area.left + (area.right - area.left - width) / 2;
   const int y = area.top + (std::min)(scale(offset_y), static_cast<int>(area.bottom - area.top - height));
   const bool glass = mode == "compact" || mode == "preview";
-  const bool morph = glass && glass_ && IsWindowVisible(hwnd) && mode != glass_mode_;
+  const bool staying = glass && glass_ && IsWindowVisible(hwnd);  // pill <-> card: do not take focus
   glass_mode_ = mode;
-  KillTimer(hwnd, kMorphTimer);
-  if (morph) {
-    // Pill <-> card: grow or shrink smoothly from where the window is now.
-    GetWindowRect(hwnd, &morph_from_);
-    morph_to_ = RECT{x, y, x + width, y + height};
-    morph_started_ = GetTickCount64();
-    SetWindowPos(hwnd, topmost_ ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    SetTimer(hwnd, kMorphTimer, 8, nullptr);
-    return;
-  }
-  ApplyGlass(glass);
+  if (!staying) ApplyGlass(glass);
   SetWindowPos(hwnd, topmost_ ? HWND_TOPMOST : HWND_NOTOPMOST, x, y, width, height,
-               SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+               staying ? SWP_NOACTIVATE : SWP_SHOWWINDOW | SWP_FRAMECHANGED);
   ShapeWindow(width, height);
   if (mode == "expanded" || mode == "capture") {
     SetForegroundWindow(hwnd);
     if (flutter_controller_) SetFocus(flutter_controller_->view()->GetNativeWindow());
   }
-}
-
-void FlutterWindow::MorphStep() {
-  HWND hwnd = GetHandle();
-  const double t = (std::min)(1.0, (GetTickCount64() - morph_started_) / 380.0);
-  const double e = t * t * t * (t * (6 * t - 15) + 10);  // eases in and out, no bounce
-  const auto mix = [e](LONG a, LONG b) { return static_cast<int>(a + (b - a) * e); };
-  // Keep it centred and pinned to the top while the size changes.
-  const int width = mix(morph_from_.right - morph_from_.left, morph_to_.right - morph_to_.left);
-  const int height = (std::max)(8, mix(morph_from_.bottom - morph_from_.top, morph_to_.bottom - morph_to_.top));
-  const int centre = (morph_to_.left + morph_to_.right) / 2;
-  SetWindowPos(hwnd, nullptr, centre - width / 2, morph_to_.top, width, height,
-               SWP_NOZORDER | SWP_NOACTIVATE);
-  ShapeWindow(width, height);
-  if (t >= 1) KillTimer(hwnd, kMorphTimer);
 }
 
 bool FlutterWindow::OnCreate() {
@@ -799,7 +779,6 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       Send("hotkey", static_cast<int64_t>(wparam));
       return 0;
     case WM_TIMER:
-      if (wparam == kMorphTimer) { MorphStep(); return 0; }
       break;
     case WM_ACTIVATE:
       if (LOWORD(wparam) == WA_INACTIVE) Send("blur");

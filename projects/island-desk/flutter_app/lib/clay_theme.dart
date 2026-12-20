@@ -406,8 +406,9 @@ class ClayCard extends StatelessWidget {
 class LiquidGlass extends StatefulWidget {
   final Widget child;
   final double radius;
-  final bool open;
-  const LiquidGlass({super.key, required this.child, required this.radius, this.open = false});
+  /// 0 is the black pill, 1 the open navy-to-teal card.
+  final double open;
+  const LiquidGlass({super.key, required this.child, required this.radius, this.open = 0});
   @override
   State<LiquidGlass> createState() => _LiquidGlassState();
 }
@@ -431,14 +432,12 @@ class _LiquidGlassState extends State<LiquidGlass> {
             fit: StackFit.expand,
             children: [
               // Pure black pill; the open card fades to navy and teal.
-              AnimatedContainer(
-                duration: Motion.of(Motion.open),
-                curve: Motion.easeOut,
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
-                    colors: widget.open ? islandColors : const [Colors.black, Colors.black, Colors.black],
+                    colors: [for (final c in islandColors) Color.lerp(Colors.black, c, widget.open)!],
                     stops: islandStops,
                   ),
                 ),
@@ -496,13 +495,19 @@ class IslandRim extends StatelessWidget {
   final Widget child;
   const IslandRim({super.key, required this.child});
   @override
-  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _RimPainter(BorderRadius.circular(8), true), child: child);
+  Widget build(BuildContext context) => CustomPaint(foregroundPainter: _RimPainter(BorderRadius.circular(8), 1), child: child);
 }
 
 class _RimPainter extends CustomPainter {
   final BorderRadius radius;
-  final bool open;
+  final double open;
   _RimPainter(this.radius, this.open);
+  static const _rim = [
+    (Color(0x59ffffff), islandPurple),
+    (Color(0x14ffffff), Color(0xff6f9be8)),
+    (Color(0x0affffff), Color(0xff6fd0b8)),
+    (Color(0x2effffff), islandGreen),
+  ];
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
@@ -511,14 +516,12 @@ class _RimPainter extends CustomPainter {
       rrect,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = open ? 1.6 : 1
+        ..strokeWidth = 1 + .6 * open
         ..shader = LinearGradient(
-          begin: open ? Alignment.centerLeft : Alignment.topLeft,
-          end: open ? Alignment.centerRight : Alignment.bottomRight,
-          colors: open
-              ? const [islandPurple, Color(0xff6f9be8), Color(0xff6fd0b8), islandGreen]
-              : const [Color(0x59ffffff), Color(0x14ffffff), Color(0x0affffff), Color(0x2effffff)],
-          stops: [0, .35, .65, 1],
+          begin: Alignment(-1, open - 1),
+          end: Alignment(1, 1 - open),
+          colors: [for (final (rest, lit) in _rim) Color.lerp(rest, lit, open)!],
+          stops: const [0, .35, .65, 1],
         ).createShader(rect),
     );
     // Inner glow just inside the rim gives the glass its thickness.

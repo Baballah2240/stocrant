@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0
+
+- Much smoother hover: the island now grows and shrinks inside a fixed see-through window, drawn on every screen refresh by one spring, instead of resizing the window. It can reverse midway without a jump.
+- The pill's edge is smooth instead of stepped, and slow Windows queries wait until the card has opened.
+
 ## 0.24.0
 
 - Sticky notes match the island: navy notes with light text, a tinted title bar, round dark buttons and a coloured window edge. The five colours stay as accents, and saved notes keep their colour.

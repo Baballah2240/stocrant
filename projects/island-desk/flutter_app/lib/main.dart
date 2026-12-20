@@ -12,7 +12,7 @@ import 'windows_system.dart';
 import 'workspace_store.dart';
 import 'workspace.dart';
 
-const appVersion = '0.24.0';
+const appVersion = '0.25.0';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -260,8 +260,10 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
   Future<void> setMode(IslandMode next) async {
     hoverTimer?.cancel();
     if (!desktop || next == mode) return;
+    final shrinking = mode == IslandMode.preview && next == IslandMode.compact;
     setState(() => mode = next);
-    await place();
+    // The window is cut back to the pill once the card has finished shrinking (see onClosed).
+    if (!shrinking) await place();
   }
 
   Future<void> registerShortcuts() async {
@@ -409,7 +411,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
       builder: (context, child) => glass ? child! : DecoratedBox(decoration: const BoxDecoration(gradient: shellGradient), child: desktop ? IslandRim(child: child!) : child),
       home: Builder(
         // Pill, preview, capture and workspace fade and settle into each other.
-        builder: (context) => wrapGlass(AnimatedSwitcher(
+        builder: (context) => AnimatedSwitcher(
           duration: Motion.of(Motion.base),
           switchInCurve: Motion.easeOut,
           switchOutCurve: Curves.easeIn,
@@ -417,13 +419,17 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
             opacity: animation,
             child: ScaleTransition(scale: Tween(begin: .97, end: 1.0).animate(animation), alignment: Alignment.topCenter, child: child),
           ),
-          child: KeyedSubtree(key: ValueKey(mode), child: switch (mode) {
-          IslandMode.compact => CompactIsland(
+          child: KeyedSubtree(key: ValueKey(glass ? 'island' : mode.name), child: switch (mode) {
+          IslandMode.compact || IslandMode.preview => IslandShell(
+            open: mode == IslandMode.preview,
+            onHover: hover,
+            onClosed: () => unawaited(place()),
+            pill: CompactIsland(
             now: now,
             battery: battery,
             onOpen: () => setMode(IslandMode.expanded),
-          ),
-          IslandMode.preview => PreviewIsland(
+            ),
+            card: (context) => PreviewIsland(
             now: now,
             store: store,
             system: widget.system!,
@@ -444,6 +450,7 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
               store.changed();
             },
           ),
+          ),
           IslandMode.capture => QuickCapture(
             key: ValueKey(captureKind),
             kind: captureKind,
@@ -451,40 +458,13 @@ class _IslandDeskState extends State<IslandDesk> with WidgetsBindingObserver, Ti
             onCancel: () => setMode(IslandMode.compact),
           ),
           IslandMode.expanded => workspace(context),
-        }.let(fixedSize)),
-        )),
+        }),
+        ),
       ),
     );
   }
 
   bool get glass => desktop && (mode == IslandMode.compact || mode == IslandMode.preview);
-
-  /// The glass stays put while the window morphs between pill and card; only the content fades.
-  Widget wrapGlass(Widget child) => glass
-      ? MouseRegion(
-          // One hover area for both sizes, so resizing never looks like the pointer left.
-          onEnter: (_) => hover(true),
-          onExit: (_) => hover(false),
-          child: LiquidGlass(radius: 28, open: mode == IslandMode.preview, child: child),
-        )
-      : child;
-
-  /// While the window grows or shrinks, lay the content out at its final size and clip it,
-  /// so nothing squashes mid-animation.
-  Widget fixedSize(Widget child) {
-    if (!glass) return child;
-    final compact = mode == IslandMode.compact;
-    return ClipRect(
-      child: OverflowBox(
-        alignment: compact ? Alignment.center : Alignment.topCenter,
-        minWidth: compact ? 240 : 540,
-        maxWidth: compact ? 240 : 540,
-        minHeight: compact ? 36 : 152,
-        maxHeight: compact ? 36 : 152,
-        child: child,
-      ),
-    );
-  }
 
   Widget workspace(BuildContext context) {
     final pages = [
@@ -739,8 +719,4 @@ class BrandMark extends StatelessWidget {
       ],
     ),
   );
-}
-
-extension _Let<T> on T {
-  R let<R>(R Function(T) f) => f(this);
 }
